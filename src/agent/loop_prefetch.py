@@ -515,7 +515,7 @@ class PrefetchRunner:
         rates/macro answer includes issuer EDGAR evidence (macro_sec_pack).
         Fed odds are best-effort when the tool exists.
         """
-        from src.agent.self.st.intent import is_fed_odds_text, is_macro_rates_text
+        from src.agent.intent import is_fed_odds_text, is_macro_rates_text
 
         if self.st.intent.kind == BANTER:
             return
@@ -747,6 +747,88 @@ class PrefetchRunner:
                 )
         self.st.maybe_nudge_sec_cites()
 
+    def prefetch_news_for_ticker(self) -> None:
+        """Pull headlines for research intents so the model cannot claim empty news without trying.
+
+        Also stops invented 'earnings-sanity checklist' theater when get_news was never called.
+        """
+        if self.st.intent.kind in (BANTER, SCAN, CHART):
+            return
+        if self.st.intent.path == "macro_fed":
+            return
+        tickers: list[str] = []
+        for t in self.st.intent.tickers or []:
+            if t and t not in tickers:
+                tickers.append(t)
+        if not tickers and self.st.active_ticker and self.st.intent.kind not in (SCAN,):
+            tickers = [self.st.active_ticker]
+        if not tickers:
+            return
+        allow = self.st.intent.tool_allowlist
+        if allow is not None and "get_news" not in allow and "dossier_quick" not in allow:
+            return
+        for t in tickers[:3]:
+            try:
+                res = self.st.agent.tools.call(
+                    "get_news",
+                    {"ticker": t, "max_items": 8},
+                    is_owner=self.st.is_owner,
+                )
+                self.st.used_tools.append(
+                    {
+                        "name": "get_news",
+                        "arguments": {"ticker": t, "max_items": 8},
+                        "prefetched": True,
+                    }
+                )
+                val = res.get("value") if isinstance(res.get("value"), dict) else res
+                if not isinstance(val, dict):
+                    continue
+                arts = val.get("articles") or []
+                if not arts:
+                    self.st.messages.append(
+                        {
+                            "role": "user",
+                            "content": (
+                                f"[NEWS PREFETCH] {t}: yfinance returned 0 headlines this turn. "
+                                "Say feed empty once. Do NOT invent a multi-line "
+                                "'earnings-sanity rule check' checklist. Use SEC/earnings tools "
+                                "you already have; call get_sec_filing_body only for claims that need it."
+                            ),
+                        }
+                    )
+                    continue
+                lines = [f"[NEWS PREFETCH] {t} — {len(arts)} headlines (tool-grounded):"]
+                for a in arts[:6]:
+                    if not isinstance(a, dict):
+                        continue
+                    title = (a.get("title") or "").strip()
+                    if not title:
+                        continue
+                    pub = (a.get("publisher") or "").strip()
+                    when = (a.get("published") or "").strip()
+                    extra = " · ".join(x for x in (pub, when) if x)
+                    lines.append(f"- {title}" + (f" ({extra})" if extra else ""))
+                lines.append(
+                    "Lead with these when the user asked for news. "
+                    "Do not claim News feed empty. Do not invent beat/miss from headlines alone."
+                )
+                self.st.messages.append({"role": "user", "content": "\n".join(lines)})
+                log.info(
+                    "news prefetch user=%s ticker=%s n=%s",
+                    self.st.user_id,
+                    t,
+                    len(arts),
+                )
+            except Exception as e:
+                log.warning(
+                    "news prefetch failed user=%s ticker=%s: %s: %s",
+                    self.st.user_id,
+                    t,
+                    type(e).__name__,
+                    e,
+                )
+
     def prefetch_earnings_for_ticker(self) -> None:
         """Always pull last+next earnings for stock research intents.
 
@@ -879,6 +961,7 @@ class PrefetchRunner:
             ("ticker_lookup", self.prefetch_ticker_lookup),
             ("sec", self.prefetch_sec_for_ticker),
             ("earnings", self.prefetch_earnings_for_ticker),
+            ("news", self.prefetch_news_for_ticker),
         ]
         with ThreadPoolExecutor(
             max_workers=min(5, max(2, len(jobs))),
