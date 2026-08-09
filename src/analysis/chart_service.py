@@ -368,9 +368,16 @@ def _request_tv_chart_sync(
         if hit is not None:
             flight["result"] = hit
             return hit
-        # Hard is for incomplete PNG captures, not for dead/slow host.
-        # After timeout, fall through so matplotlib/agent wall can finish.
-        if (mode or "snapshot") != "hard" and not saw_timeout:
+        # Hard retry re-runs full createStudy layout on the TV host and has been
+        # hanging Store TradingView (MoAppHang). Default OFF; opt in with
+        # FINBOT_TV_HARD_RETRY=1 when CDP is known stable.
+        allow_hard = os.environ.get("FINBOT_TV_HARD_RETRY", "0").strip().lower() in (
+            "1",
+            "true",
+            "on",
+            "yes",
+        )
+        if (mode or "snapshot") != "hard" and not saw_timeout and allow_hard:
             hard_read = read_s
             rem = _remaining()
             if rem is not None:
@@ -389,6 +396,8 @@ def _request_tv_chart_sync(
                     return hit
         elif saw_timeout:
             errors.append("hard retry skipped after timeout (preserve turn budget)")
+        elif (mode or "snapshot") != "hard" and not allow_hard:
+            errors.append("hard retry skipped (FINBOT_TV_HARD_RETRY off; TV stability)")
 
         result = ChartResult(None, "none", "; ".join(errors) or "TV service failed")
         flight["result"] = result

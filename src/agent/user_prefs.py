@@ -324,6 +324,14 @@ def resolve_chart_timeframe(timeframe: str | None) -> str:
 def resolve_chart_prefer_tv(explicit_prefer_tv: bool | None = None) -> bool:
     if explicit_prefer_tv is not None:
         return bool(explicit_prefer_tv)
+    # Ops kill-switch: force matplotlib when TV/CDP is unstable (desktop crash loops).
+    import os
+
+    env_pref = (os.environ.get("FINBOT_CHART_PREFER") or "").strip().lower()
+    if env_pref in {"mpl", "matplotlib", "local"}:
+        return False
+    if env_pref in {"tv", "tradingview"}:
+        return True
     p = (bound_prefs().get("chart_prefer") or "tv").lower()
     if p == "matplotlib":
         return False
