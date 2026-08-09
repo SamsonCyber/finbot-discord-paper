@@ -659,7 +659,7 @@ class ResearchAgent:
                     if isinstance(result, dict):
                         st.collect_attachment(result)
                         if name == "deep_research":
-                            st.capture_st.deep_report(result)
+                            st.capture_deep_report(result)
                         st.harvest_sec(name, result)
                     # Harvest X posts for Discord unfurl (even if model prose skips links)
                     if name in ("x_search", "x_search_ticker") and isinstance(result, dict):
@@ -761,10 +761,10 @@ class ResearchAgent:
                         }
                     )
                 # After tools land, force cite rule before next model turn
-                st.maybe_nudge_st.sec_cites()
+                st.maybe_nudge_sec_cites()
 
             # Exhausted tool rounds - force a synthesis without tools
-            st.maybe_nudge_st.sec_cites()
+            st.maybe_nudge_sec_cites()
             messages.append(
                 {
                     "role": "user",

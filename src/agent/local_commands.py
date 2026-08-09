@@ -417,6 +417,25 @@ def session_control_reply(text: str, user_id: int, *, security: Any) -> str | No
     return None
 
 
+def banter_fast_reply(text: str) -> str:
+    """One-line local reply for BANTER intent. Never call the model."""
+    low = _norm(text or "")
+    if low in {"gm", "good morning", "morning"}:
+        return "gm. What are we looking at?"
+    if low in {"gn", "good night", "night"}:
+        return "gn. Market will still be cursed tomorrow."
+    if low in {"hey", "hi", "hello", "yo", "sup", "what's up", "whats up", "howdy"}:
+        return "hey. Ticker, chart, or dig?"
+    if low in {"thanks", "thank you", "ty", "thx"}:
+        return "np."
+    if low in {"ok", "okay", "k", "cool", "nice", "got it", "bet"}:
+        return "ok."
+    if low in {"lol", "lmao", "haha", "heh"}:
+        return "yeah."
+    # Generic short ack — keep it tool-free so banter never burns tokens
+    return "here. What do you want on the tape?"
+
+
 def handle_local_command(
     text: str,
     user_id: int,
