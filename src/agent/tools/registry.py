@@ -461,6 +461,16 @@ class ToolRegistry(
                 obj({"handle": T}, ["handle"]),
                 self._x_user_lookup,
             )
+        # Canonical chart skill (factory REQUIRED_SKILL_TOOLS + older prompts).
+        # Same pipeline as chart_tv; kept as its own name so skill surface stays stable.
+        if hasattr(self, "_chart"):
+            self._add(
+                "chart",
+                "Pull a live chart PNG (TradingView preferred, matplotlib backup). "
+                "Prefer this or chart_tv for any chart request.",
+                obj({"ticker": T, "timeframe": T}, ["ticker"]),
+                self._chart,
+            )
         if hasattr(self, "_chart_tv"):
             self._add(
                 "chart_tv",

@@ -427,6 +427,7 @@ def handle_local_command(
     model: str | None = None,
     metrics_snapshot: Callable[[], dict[str, Any]] | None = None,
     reset_session: Callable[[int], None] | None = None,
+    display_name: str | None = None,
 ) -> str | None:
     """Full gateway slash surface. Returns reply text or None (fall through to agent)."""
     if is_owner:
@@ -444,6 +445,18 @@ def handle_local_command(
     session = session_control_reply(text, user_id, security=security)
     if session is not None:
         return _scrub(session)
+
+    # Bug reports: any allowlisted user (uses display_name for owner DMs)
+    try:
+        from src.agent.bug_report_cmd import handle_bug_command
+
+        bug_reply = handle_bug_command(
+            text, user_id, display_name=display_name or str(user_id)
+        )
+        if bug_reply is not None:
+            return _scrub(bug_reply)
+    except Exception as e:
+        log.warning("bug command failed user=%s: %s", user_id, e)
 
     topic = parse_help_topic(text)
     if topic is not None:
