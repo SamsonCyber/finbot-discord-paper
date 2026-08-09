@@ -20,13 +20,18 @@ Default branch: **`main`** only.
 ## Layout
 
 ```text
-src/agent/          # agent loop, tools, intents, prompts, Discord bridge surface
-src/analysis/       # packs, heatmaps, earnings, quant helpers
+src/agent/          # agent loop (split: loop_prefetch, loop_finalize, turn_state), tools, intents
+src/analysis/       # domain data modules + toolkit.py facade (ohlcv, news, fundamentals, …)
+src/discord/        # bot, commands facade (commands_support + commands_register), feeds
 src/feeds/          # market / news / calendar feeds
+legacy/             # quarantined MM / backtesting / multi-agent arena (not default install)
 tests/              # offline suite (prefer domain behavior, not getsource)
 docs/               # operating notes
 scripts/            # smoke / deploy helpers
 ```
+
+Default `pip install` is agent-focused (see `pyproject.toml`). Optional extras: `agent`, `charts`, `legacy`.
+Quarantined trees live under `legacy/` with stubs in `src/backtesting` and `src/agents` that raise ImportError.
 
 ## Setup (local)
 

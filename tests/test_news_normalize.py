@@ -80,10 +80,10 @@ def test_get_news_does_not_emit_blank_rows(monkeypatch):
     class _T:
         news = nested
 
-    import src.analysis.toolkit as tk
+    import src.analysis.news as news_mod
 
-    monkeypatch.setattr(tk, "yf", type("Y", (), {"Ticker": lambda *a, **k: _T()})())
-    monkeypatch.setattr(tk, "_require_yfinance", lambda: None)
+    monkeypatch.setattr(news_mod, "yf", type("Y", (), {"Ticker": lambda *a, **k: _T()})())
+    monkeypatch.setattr(news_mod, "_require_yfinance", lambda: None)
 
     out = get_news("QS", max_items=8)
     assert out["news_count"] == 2

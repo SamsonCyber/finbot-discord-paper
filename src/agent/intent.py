@@ -287,8 +287,9 @@ def _path_def(path_id: str) -> dict[str, Any]:
 
         if path_id in PATHS:
             return PATHS[path_id]
-    except Exception:
-        pass
+    except Exception as e:
+        log = __import__("logging").getLogger("equity_research.agent")
+        log.debug("path catalog load failed for %s: %s", path_id, e)
     return _PATH_FALLBACK.get(path_id, {"steps": [], "optional": []})
 
 
@@ -763,8 +764,10 @@ def classify_intent(
                 tickers.append(ct)
             if len(tickers) >= 6:
                 break
-    except Exception:
-        pass
+    except Exception as e:
+        __import__("logging").getLogger("equity_research.agent").debug(
+            "company ticker extract skipped: %s", e
+        )
     # Defer sticky injection until we know the kind (SCAN is market-wide / meta).
     sticky: str | None = None
     if active_ticker and not tickers:

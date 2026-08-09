@@ -47,8 +47,8 @@ def reset_shared_http_client_for_tests() -> None:
         for c in list(_HTTP_CLIENTS.values()):
             try:
                 c.close()
-            except Exception:
-                pass
+            except Exception as e:
+                log.debug("http client close skipped: %s", e)
         _HTTP_CLIENTS.clear()
 
 

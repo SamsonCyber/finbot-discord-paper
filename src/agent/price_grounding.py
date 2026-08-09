@@ -8,8 +8,11 @@ ticker-price claims.
 
 from __future__ import annotations
 
+import logging
 import re
 from typing import Any
+
+log = logging.getLogger("equity_research.agent")
 
 # Tools that prove a price was tool-fetched this turn for their ticker arg.
 _PRICE_TOOLS = frozenset(
@@ -195,8 +198,8 @@ def _is_price_claim_token(token: str) -> bool:
 
         if is_stop_ticker(t):
             return False
-    except Exception:
-        pass
+    except Exception as e:
+        log.debug("safe_ticker stop check skipped: %s", e)
     # Single-letter tokens are almost never intentional price subjects here
     if len(t) == 1:
         return False
@@ -256,7 +259,8 @@ def ungrounded_price_claims(
         from src.agent.safe_ticker import resolve_data_symbol
 
         grounded_resolved = {resolve_data_symbol(t) or t for t in grounded} | set(grounded)
-    except Exception:
+    except Exception as e:
+        log.debug("grounded resolve set failed: %s", e)
         grounded_resolved = set(grounded)
 
     claims: list[tuple[str, str, str]] = []
@@ -284,7 +288,8 @@ def ungrounded_price_claims(
             from src.agent.safe_ticker import resolve_data_symbol
 
             resolved = resolve_data_symbol(ticker) or ticker
-        except Exception:
+        except Exception as e:
+            log.debug("ticker resolve for grounding skipped: %s", e)
             resolved = ticker
         if ticker in grounded_resolved or resolved in grounded_resolved:
             continue

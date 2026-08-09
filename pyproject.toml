@@ -30,6 +30,22 @@ dev = [
     "ruff>=0.9",
     "pytest>=8.0",
 ]
+# TradingView / matplotlib chart path (agent chart_tv backup)
+charts = [
+    "matplotlib>=3.7",
+    "Pillow>=10.0",
+]
+# Legacy MM / backtesting / torch (not default agent install)
+legacy = [
+    "torch>=2.0",
+]
+# Full local agent surface used in prod Discord + tools
+agent = [
+    "matplotlib>=3.7",
+    "Pillow>=10.0",
+    "beautifulsoup4>=4.12",
+    "lxml>=5.0",
+]
 
 # ── Lint / format (agent surface first) ─────────────────────────────
 #   ruff check src/agent
