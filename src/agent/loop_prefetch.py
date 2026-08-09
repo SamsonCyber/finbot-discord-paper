@@ -57,8 +57,8 @@ class PrefetchRunner:
             # Parallel: chart capture is wall-bound (TV ~25s); OHLCV is
             # independent and used only for caption/levels. Serializing
             # them added full OHLCV latency after every chart.
-            ctx_chart = copy_context()
-
+            # One copy_context per job — Context.run is not re-entrant across
+            # parallel workers (shared ctx raises "already entered").
             def _call_chart():
                 return self.st.agent.tools.call(
                     "chart_tv",
@@ -76,8 +76,8 @@ class PrefetchRunner:
             with ThreadPoolExecutor(
                 max_workers=2, thread_name_prefix="era-chart-pre"
             ) as ex:
-                f_chart = ex.submit(ctx_chart.run, _call_chart)
-                f_ohlcv = ex.submit(ctx_chart.run, _call_ohlcv)
+                f_chart = ex.submit(copy_context().run, _call_chart)
+                f_ohlcv = ex.submit(copy_context().run, _call_ohlcv)
                 res = f_chart.result()
                 try:
                     ohlcv_res = f_ohlcv.result()
@@ -866,7 +866,11 @@ class PrefetchRunner:
 
 
     def run_all(self) -> None:
-        """Prefetch wave: independent jobs in parallel (copy_context)."""
+        """Prefetch wave: independent jobs in parallel.
+
+        Each job gets its own ``copy_context()`` snapshot. Reusing one Context
+        across ThreadPool workers raises RuntimeError (already entered).
+        """
         jobs: list[tuple[str, Callable[[], None]]] = [
             ("chart", self.prefetch_chart),
             ("heatmap", self.prefetch_heatmap),
@@ -876,12 +880,13 @@ class PrefetchRunner:
             ("sec", self.prefetch_sec_for_ticker),
             ("earnings", self.prefetch_earnings_for_ticker),
         ]
-        ctx = copy_context()
         with ThreadPoolExecutor(
             max_workers=min(5, max(2, len(jobs))),
             thread_name_prefix="era-pref",
         ) as ex:
-            futs = {ex.submit(ctx.run, fn): name for name, fn in jobs}
+            futs = {
+                ex.submit(copy_context().run, fn): name for name, fn in jobs
+            }
             for fut, name in futs.items():
                 try:
                     fut.result()

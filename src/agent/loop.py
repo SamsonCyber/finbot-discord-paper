@@ -579,14 +579,14 @@ class ResearchAgent:
                                 deduped,
                             )
 
-                        ctx = copy_context()
+                        # One copy_context per job — shared Context is not re-entrant.
                         result_by_key: dict[str, dict[str, Any]] = {}
                         with ThreadPoolExecutor(
                             max_workers=dispatch_workers(),
                             thread_name_prefix="era-tool",
                         ) as ex:
                             future_map = {
-                                ex.submit(ctx.run, _dispatch_bound, tc): dkey
+                                ex.submit(copy_context().run, _dispatch_bound, tc): dkey
                                 for dkey, _i, tc in unique_jobs
                             }
                             for fut, dkey in future_map.items():
