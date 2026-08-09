@@ -1,0 +1,202 @@
+"""EDGAR filing body fetch (SSRF-safe via egress allowlist).
+
+Pulls HTML/text from sec.gov Archives, strips tags, returns truncated plain text
+for claim verification. Not a full XBRL parser.
+"""
+
+from __future__ import annotations
+
+import re
+from datetime import datetime, timezone
+from html import unescape
+from typing import Any
+from urllib.parse import urlparse
+
+from src.agent.egress import validate_url
+
+_USER_AGENT = "agentResearch research@raven.trade"
+_MAX_DOWNLOAD = 2_000_000  # bytes
+_DEFAULT_CHARS = 12_000
+_TAG_RE = re.compile(r"<[^>]+>", re.I)
+_WS_RE = re.compile(r"[ \t\f\v]+")
+_BLANK_RE = re.compile(r"\n{3,}")
+
+
+def _now_iso() -> str:
+    return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def strip_html(raw: str) -> str:
+    text = raw or ""
+    # Drop script/style blocks
+    text = re.sub(r"(?is)<script[^>]*>.*?</script>", " ", text)
+    text = re.sub(r"(?is)<style[^>]*>.*?</style>", " ", text)
+    text = _TAG_RE.sub(" ", text)
+    text = unescape(text)
+    text = text.replace("\xa0", " ")
+    text = _WS_RE.sub(" ", text)
+    text = _BLANK_RE.sub("\n\n", text)
+    return text.strip()
+
+
+def is_sec_archives_url(url: str) -> bool:
+    try:
+        p = urlparse(url)
+    except Exception:
+        return False
+    host = (p.hostname or "").lower()
+    if host not in {"www.sec.gov", "sec.gov", "efts.sec.gov", "data.sec.gov"}:
+        return False
+    path = p.path or ""
+    return "/Archives/edgar/" in path or path.startswith("/Archives/edgar")
+
+
+def fetch_filing_body(
+    url: str,
+    *,
+    max_chars: int = _DEFAULT_CHARS,
+    timeout: float = 25.0,
+) -> dict[str, Any]:
+    """Fetch filing document text. Returns dict with text or error."""
+    import httpx
+
+    raw_url = (url or "").strip()
+    if not raw_url.startswith("https://"):
+        return {"ok": False, "error": "url must be https", "url": raw_url}
+    if not is_sec_archives_url(raw_url):
+        return {
+            "ok": False,
+            "error": "only sec.gov Archives/edgar filing URLs allowed",
+            "url": raw_url,
+        }
+    verdict = validate_url(raw_url)
+    if not verdict.ok:
+        return {
+            "ok": False,
+            "error": verdict.reason or "egress denied",
+            "url": raw_url,
+        }
+
+    # Allow deep 10-K pulls for customer concentration / risk-factor scans.
+    # Claim-audit callers still pass small max_chars (8-12k).
+    max_chars = max(500, min(int(max_chars), 200_000))
+    # Stream + hard byte cap. Do not trust Content-Length or auto-follow redirects
+    # off the archives host (same pattern as web_fetch).
+    max_hops = 3
+    current = raw_url
+    seen: set[str] = set()
+    content = b""
+    ctype = ""
+    final_url = raw_url
+
+    try:
+        for _hop in range(max_hops + 1):
+            if not is_sec_archives_url(current):
+                return {
+                    "ok": False,
+                    "error": "redirect left sec.gov Archives/edgar",
+                    "url": raw_url,
+                    "final_url": current,
+                }
+            vv = validate_url(current)
+            if not vv.ok:
+                return {
+                    "ok": False,
+                    "error": f"redirect egress denied: {vv.reason}",
+                    "url": raw_url,
+                    "final_url": current,
+                }
+            if current in seen:
+                return {"ok": False, "error": "redirect loop", "url": raw_url}
+            seen.add(current)
+
+            with httpx.Client(
+                timeout=timeout,
+                follow_redirects=False,
+                headers={
+                    "User-Agent": _USER_AGENT,
+                    "Accept": "text/html,application/xhtml+xml,text/plain,*/*",
+                },
+            ) as client:
+                with client.stream("GET", current) as resp:
+                    if resp.status_code in (301, 302, 303, 307, 308):
+                        loc = resp.headers.get("Location")
+                        if not loc:
+                            return {
+                                "ok": False,
+                                "error": "redirect missing Location",
+                                "url": raw_url,
+                            }
+                        current = str(resp.url.join(loc))
+                        continue
+                    resp.raise_for_status()
+                    ctype = (resp.headers.get("content-type") or "").lower()
+                    chunks: list[bytes] = []
+                    total = 0
+                    for chunk in resp.iter_bytes():
+                        if not chunk:
+                            continue
+                        remain = _MAX_DOWNLOAD - total
+                        if remain <= 0:
+                            break
+                        if len(chunk) > remain:
+                            chunks.append(chunk[:remain])
+                            total += remain
+                            break
+                        chunks.append(chunk)
+                        total += len(chunk)
+                    content = b"".join(chunks)
+                    final_url = str(resp.url)
+                    break
+        else:
+            return {"ok": False, "error": "too many redirects", "url": raw_url}
+    except Exception as e:
+        return {
+            "ok": False,
+            "error": f"{type(e).__name__}: {e}",
+            "url": raw_url,
+        }
+
+    try:
+        raw_text = content.decode("utf-8", errors="replace")
+    except Exception:
+        raw_text = content.decode("latin-1", errors="replace")
+
+    if (
+        "html" in ctype
+        or raw_text.lstrip().lower().startswith("<!doctype")
+        or "<html" in raw_text[:500].lower()
+    ):
+        plain = strip_html(raw_text)
+    else:
+        plain = strip_html(raw_text) if "<" in raw_text[:200] else raw_text.strip()
+
+    truncated = len(plain) > max_chars or len(content) >= _MAX_DOWNLOAD
+    body = plain[:max_chars]
+    return {
+        "ok": True,
+        "url": raw_url,
+        "final_url": final_url,
+        "content_type": ctype or None,
+        "chars": len(body),
+        "truncated": truncated,
+        "text": body,
+        "as_of": _now_iso(),
+        "reliability": "PROBABLE",  # body present; interpretation still human/agent
+        "note": "Plain text excerpt from EDGAR document. Not full XBRL parse.",
+    }
+
+
+def pick_filing_url(filings: list, form_prefix: str = "8-K") -> str | None:
+    """First filing URL matching form prefix (e.g. 8-K, 10-Q)."""
+    pref = (form_prefix or "").upper().strip()
+    for f in filings or []:
+        if not isinstance(f, dict):
+            continue
+        form = str(f.get("form") or "").upper()
+        if pref and not form.startswith(pref):
+            continue
+        url = f.get("url")
+        if url and is_sec_archives_url(str(url)):
+            return str(url)
+    return None

@@ -1,0 +1,25 @@
+﻿__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+venv/
+data/agent_charts/
+data/historical_cache/
+data/*.db
+data/*.sqlite
+data/logs/
+graphify-out/
+.ruff_cache/
+*.egg-info/
+
+# runtime / secrets (never ship)
+data/
+*.key
+*.jsonl
+
+
+# runtime / secrets (never ship)
+data/
+*.key
+**/auth_secret.key
+**/*_audit.jsonl

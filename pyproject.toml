@@ -1,0 +1,91 @@
+[project]
+name = "equity-research-agent"
+version = "0.1.0"
+description = "Natural-language equity research agent with market tools, SEC, charts, and heatmaps"
+requires-python = ">=3.10"
+dependencies = [
+    "numpy>=1.24",
+    "scipy>=1.10",
+    "rich>=13.0",
+    "httpx>=0.25",
+    "anthropic>=0.40",
+    "yfinance>=0.2.30",
+    "pandas>=2.0",
+    "discord.py>=2.0",
+    "feedparser>=6.0",
+    "apscheduler>=3.10",
+    # Web server (server.py) — previously imported but undeclared
+    "fastapi>=0.110",
+    "uvicorn[standard]>=0.27",
+    "starlette>=0.37",
+    "pydantic>=2.5",
+    "python-dotenv>=1.0",
+]
+
+[project.scripts]
+equity-research-agent = "src.discord:main"
+
+[project.optional-dependencies]
+dev = [
+    "ruff>=0.9",
+    "pytest>=8.0",
+]
+
+# ── Lint / format (agent surface first) ─────────────────────────────
+#   ruff check src/agent
+#   ruff format --check src/agent
+#   python scripts/lint_agent.py [--fix] [--all]
+
+[tool.ruff]
+target-version = "py310"
+line-length = 100
+src = ["src", "scripts", "tests"]
+extend-exclude = [
+    "frontend",
+    "tools/ml-dashboard",
+    "node_modules",
+    "data",
+    "reports",
+    "research/legacy-runners",
+    "src/agent/tools.py.broken",
+]
+
+[tool.ruff.lint]
+select = [
+    "E",   # pycodestyle errors
+    "W",   # pycodestyle warnings
+    "F",   # pyflakes
+    "I",   # isort
+    "B",   # bugbear
+    "UP",  # pyupgrade
+    "RUF", # ruff
+]
+ignore = [
+    "E501",  # line length: enforce via format; prompts stay long
+    "B008",  # function calls in defaults (common in FastAPI elsewhere)
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S101", "B011"]
+"scripts/**" = ["T201", "E402"]  # prints + sys.path hacks in CLIs
+"src/agent/prompts.py" = ["E501"]
+# Confusable-fold tables intentionally document Cyrillic/Greek glyphs in comments.
+"src/agent/security.py" = ["RUF003"]
+# Homoglyph / confusable payload strings are intentional test data.
+"tests/test_security_gates.py" = ["RUF001", "RUF002", "RUF003"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["src"]
+
+[tool.ruff.format]
+quote-style = "double"
+indent-style = "space"
+line-ending = "auto"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+python_files = ["test_*.py"]
+filterwarnings = [
+    "ignore::UserWarning",
+]
+# Prefer tmp_path; never leave DBs under data/pytest_tmp*
