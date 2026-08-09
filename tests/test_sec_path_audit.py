@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from src.agent.claim_audit import audit_claim_against_text
-from src.agent.tool_catalog import NODES
+from src.agent.intent import classify_intent
 
 # Offline EDGAR-shaped bodies (no network)
 _BODIES = {
@@ -55,12 +55,9 @@ def test_audit_claim_supported_and_not_found_two_tickers():
     assert n_bad["verdict"] in ("NOT_FOUND", "PARTIAL", "EMPTY")
 
 
-def test_catalog_deemphasizes_full_dossier():
-    full = NODES.get("get_full_dossier")
-    assert full is not None
-    avoid = (full.avoid or "").lower()
-    assert "legacy" in avoid or "prefer dossier_quick" in avoid or "never" in avoid
-    quick = NODES["dossier_quick"]
-    assert "get_full_dossier" in quick.prefer_over
-    deep = NODES["deep_research"]
-    assert "get_full_dossier" in deep.prefer_over
+def test_casual_intent_prefers_dossier_quick_not_full_dossier():
+    """Behavior: casual ticker path allows dossier_quick, not legacy full dossier."""
+    i = classify_intent("NVDA thoughts?")
+    allow = set(i.tool_allowlist or [])
+    assert "dossier_quick" in allow
+    assert "get_full_dossier" not in allow

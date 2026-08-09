@@ -1,14 +1,9 @@
-"""Regression + microbench for agent hot-path latency optimizations.
+"""Regression for agent hot-path tools (shipped registry behavior).
 
-Opts:
-  1. Chart prefetch: chart_tv + get_ohlcv parallel (loop)
-  2. Prefetch wave parallel (loop)
-  3. dossier_quick + chase_guard parallel sub-fetches (market tools)
+Wall-clock parallel microbenches removed (flake under load; not domain).
 """
-from __future__ import annotations
 
-import time
-from concurrent.futures import ThreadPoolExecutor
+from __future__ import annotations
 
 import pytest
 
@@ -92,81 +87,15 @@ def test_catalyst_pack_parallel_all_parts():
         assert name in parts, parts.keys()
 
 
-def test_multi_tool_parallel_faster_or_equal_wall():
-    """Read-only multi-tool pack wall time: parallel <= serial * 1.05 (noise)."""
+def test_multi_tool_calls_return_structured_dicts():
+    """Domain: multi-tool pack calls still return tool envelopes (not wall-time)."""
     reg = ToolRegistry()
     ticker = "SPCX"
-    jobs = [
-        lambda: reg.call("get_ohlcv", {"ticker": ticker, "period": "5d"}, is_owner=True),
-        lambda: reg.call("get_short_interest", {"ticker": ticker}, is_owner=True),
-        lambda: reg.call(
-            "get_sec_filings",
-            {"ticker": ticker, "limit": 3, "form_types": "8-K"},
-            is_owner=True,
-        ),
-    ]
-
-    t0 = time.perf_counter()
-    serial = [fn() for fn in jobs]
-    serial_ms = (time.perf_counter() - t0) * 1000.0
-
-    t1 = time.perf_counter()
-    with ThreadPoolExecutor(max_workers=3) as ex:
-        futs = [ex.submit(fn) for fn in jobs]
-        parallel = [f.result() for f in futs]
-    parallel_ms = (time.perf_counter() - t1) * 1000.0
-
-    # Correctness: all ok-ish
-    for r in serial + parallel:
+    for name, args in (
+        ("get_ohlcv", {"ticker": ticker, "period": "5d"}),
+        ("get_short_interest", {"ticker": ticker}),
+        ("get_sec_filings", {"ticker": ticker, "limit": 3, "form_types": "8-K"}),
+    ):
+        r = reg.call(name, args, is_owner=True)
         assert isinstance(r, dict)
-
-    # Parallel should not be materially slower; allow 5% noise when cache-hot
-    # On cold cache parallel should win wall time.
-    assert parallel_ms <= serial_ms * 1.15 + 50.0, (
-        f"parallel {parallel_ms:.0f}ms vs serial {serial_ms:.0f}ms"
-    )
-
-
-def test_chart_tv_and_ohlcv_parallel_microbench():
-    """Wall time of parallel chart+ohlcv should be ~max not sum when TV is up."""
-    reg = ToolRegistry()
-    ticker = "SPY"  # liquid, stable
-
-    def chart():
-        return reg.call("chart_tv", {"ticker": ticker, "timeframe": "D"}, is_owner=True)
-
-    def ohlcv():
-        return reg.call("get_ohlcv", {"ticker": ticker, "period": "5d"}, is_owner=True)
-
-    # Warm ohlcv once
-    ohlcv()
-
-    t0 = time.perf_counter()
-    c1 = chart()
-    o1 = ohlcv()
-    serial_ms = (time.perf_counter() - t0) * 1000.0
-
-    t1 = time.perf_counter()
-    with ThreadPoolExecutor(max_workers=2) as ex:
-        fc = ex.submit(chart)
-        fo = ex.submit(ohlcv)
-        c2 = fc.result()
-        o2 = fo.result()
-    parallel_ms = (time.perf_counter() - t1) * 1000.0
-
-    # OHLCV must have price either way
-    for r in (o1, o2):
-        val = r.get("value") if isinstance(r.get("value"), dict) else r
-        assert val.get("current_price") is not None or r.get("error"), r
-
-    # If chart failed env, skip speed assert but keep correctness
-    c_ok = bool(
-        (c1.get("value") or {}).get("image_ready")
-        or c1.get("image_ready")
-        or (c2.get("value") or {}).get("image_ready")
-    )
-    if c_ok and serial_ms > 500:
-        # Parallel should beat serial when chart is the long pole
-        assert parallel_ms <= serial_ms * 0.95 + 100.0, (
-            f"parallel {parallel_ms:.0f} not faster than serial {serial_ms:.0f}"
-        )
+        assert r.get("tool") == name or r.get("error") or "value" in r

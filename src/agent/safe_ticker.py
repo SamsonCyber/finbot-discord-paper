@@ -219,6 +219,7 @@ STOP_TICKERS: frozenset[str] = frozenset(
         "PONG",
         "BOT",
         "FINBOT",
+        "AGENT",
         "THERE",
         "HERE",
         "WELL",

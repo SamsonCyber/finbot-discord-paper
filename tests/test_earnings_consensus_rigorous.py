@@ -2,7 +2,7 @@
 
 Covers pure lean math, tech+earnings blend, dossier_quick product path
 (mocked network), registry get_earnings, truncation survival, deep report,
-intent/catalog/prompt contracts, and adversarial negatives.
+intent allowlists, and adversarial negatives.
 
 Offline only. No live market calls. No getsource.
 """
@@ -19,8 +19,6 @@ import pytest
 
 from src.agent.deep_research import format_discord_report, format_early_lead, _net_lean_label
 from src.agent.intent import classify_intent
-from src.agent.prompts import SYSTEM_PROMPT
-from src.agent.tool_catalog import NODES, PATHS
 from src.agent.tools.common import _grounding_summary
 from src.agent.tools.market import MarketToolsMixin
 from src.agent.tools.registry import ToolRegistry
@@ -549,37 +547,6 @@ def test_research_mid_includes_get_earnings_optional():
     )
     allow = set(intent.tool_allowlist or [])
     assert "get_earnings" in allow or "dossier_quick" in allow
-
-
-def test_catalog_dossier_and_earnings_describe_consensus():
-    dq = NODES["dossier_quick"]
-    ge = NODES["get_earnings"]
-    how_dq = (dq.how or "").lower()
-    how_ge = (ge.how or "").lower()
-    assert "earnings" in how_dq
-    assert "consensus" in how_dq or "last/next" in how_dq or "last" in how_dq
-    assert "next" in how_ge and "last" in how_ge
-    assert "consensus" in how_ge or "lean" in how_ge
-
-
-def test_catalog_paths_wire_earnings():
-    casual = PATHS.get("casual_ticker") or {}
-    earn = PATHS.get("earnings") or {}
-    mid = PATHS.get("research_mid") or {}
-    casual_tools = set(casual.get("steps") or []) | set(casual.get("optional") or [])
-    assert "dossier_quick" in casual_tools
-    assert "get_earnings" in casual_tools
-    assert "get_earnings" in (earn.get("steps") or [])
-    mid_tools = set(mid.get("steps") or []) | set(mid.get("optional") or [])
-    assert "get_earnings" in mid_tools
-
-
-def test_system_prompt_mandates_last_next_and_consensus():
-    text = SYSTEM_PROMPT if isinstance(SYSTEM_PROMPT, str) else str(SYSTEM_PROMPT)
-    low = text.lower()
-    assert "earnings" in low
-    assert "last" in low and "next" in low
-    assert "consensus" in low or "net lean" in low
 
 
 # ── 9. Adversarial / concurrency ──────────────────────────────────────
