@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="assets/banner.png" alt="Equity Research Agent banner" width="100%"/>
+</p>
+
 # equity-research-agent
 
 Natural-language **equity research agent**: ask in plain English, it runs tools and answers with grounded market research (price, technicals, fundamentals, SEC, news, X, charts, heatmaps, thesis memory).

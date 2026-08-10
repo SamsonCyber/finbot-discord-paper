@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="640" viewBox="0 0 1280 640">
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0a0c14"/>
+      <stop offset="40%" stop-color="#12182b"/>
+      <stop offset="100%" stop-color="#0d1528"/>
+    </linearGradient>
+    <linearGradient id="a" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#5865F2"/>
+      <stop offset="100%" stop-color="#22d3ee"/>
+    </linearGradient>
+  </defs>
+  <rect width="1280" height="640" fill="url(#g)"/>
+  <circle cx="200" cy="120" r="220" fill="#5865F2" opacity="0.15"/>
+  <circle cx="1100" cy="520" r="260" fill="#22d3ee" opacity="0.10"/>
+  <text x="80" y="200" fill="#e2e8f0" font-family="Segoe UI, system-ui, sans-serif" font-size="54" font-weight="800">Equity Research Agent</text>
+  <text x="80" y="270" fill="#94a3b8" font-family="Segoe UI, system-ui, sans-serif" font-size="28">Talk like a desk. Tools run. Research lands.</text>
+  <rect x="80" y="320" width="420" height="56" rx="14" fill="url(#a)"/>
+  <text x="290" y="356" text-anchor="middle" fill="#0b1020" font-family="Consolas, monospace" font-size="20" font-weight="700">research AAPL</text>
+  <text x="80" y="420" fill="#cbd5e1" font-family="Segoe UI, system-ui, sans-serif" font-size="20">Natural language DMs | allowlist | offline demo engine</text>
+  <text x="80" y="460" fill="#64748b" font-family="Segoe UI, system-ui, sans-serif" font-size="16">No slash-menu tax. No brokerage. Clone and run in 10 seconds.</text>
+  <text x="80" y="560" fill="#67e8f9" font-family="Consolas, monospace" font-size="18">AAPL | Technology | neutral | conviction 3/5 | $200.99</text>
+</svg>
