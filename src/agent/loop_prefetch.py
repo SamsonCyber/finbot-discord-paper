@@ -750,11 +750,20 @@ class PrefetchRunner:
     def prefetch_news_for_ticker(self) -> None:
         """Pull headlines for research intents so the model cannot claim empty news without trying.
 
-        Also stops invented 'earnings-sanity checklist' theater when get_news was never called.
+        Uses ``news_rail`` formatters (tested) so empty inject never smuggles
+        multi-bullet earnings-sanity theater.
         """
-        if self.st.intent.kind in (BANTER, SCAN, CHART):
-            return
-        if self.st.intent.path == "macro_fed":
+        from src.agent.news_rail import (
+            articles_from_tool_result,
+            format_news_empty_block,
+            format_news_prefetch_block,
+            should_prefetch_news,
+        )
+
+        if not should_prefetch_news(
+            intent_kind=str(getattr(self.st.intent, "kind", "") or ""),
+            intent_path=getattr(self.st.intent, "path", None),
+        ):
             return
         tickers: list[str] = []
         for t in self.st.intent.tickers or []:
@@ -781,39 +790,14 @@ class PrefetchRunner:
                         "prefetched": True,
                     }
                 )
-                val = res.get("value") if isinstance(res.get("value"), dict) else res
-                if not isinstance(val, dict):
-                    continue
-                arts = val.get("articles") or []
+                arts = articles_from_tool_result(res)
                 if not arts:
                     self.st.messages.append(
-                        {
-                            "role": "user",
-                            "content": (
-                                f"[NEWS PREFETCH] {t}: yfinance returned 0 headlines this turn. "
-                                "Say feed empty once. Do NOT invent a multi-line "
-                                "'earnings-sanity rule check' checklist. Use SEC/earnings tools "
-                                "you already have; call get_sec_filing_body only for claims that need it."
-                            ),
-                        }
+                        {"role": "user", "content": format_news_empty_block(str(t))}
                     )
                     continue
-                lines = [f"[NEWS PREFETCH] {t} — {len(arts)} headlines (tool-grounded):"]
-                for a in arts[:6]:
-                    if not isinstance(a, dict):
-                        continue
-                    title = (a.get("title") or "").strip()
-                    if not title:
-                        continue
-                    pub = (a.get("publisher") or "").strip()
-                    when = (a.get("published") or "").strip()
-                    extra = " · ".join(x for x in (pub, when) if x)
-                    lines.append(f"- {title}" + (f" ({extra})" if extra else ""))
-                lines.append(
-                    "Lead with these when the user asked for news. "
-                    "Do not claim News feed empty. Do not invent beat/miss from headlines alone."
-                )
-                self.st.messages.append({"role": "user", "content": "\n".join(lines)})
+                block = format_news_prefetch_block(str(t), arts)
+                self.st.messages.append({"role": "user", "content": block})
                 log.info(
                     "news prefetch user=%s ticker=%s n=%s",
                     self.st.user_id,
@@ -828,6 +812,17 @@ class PrefetchRunner:
                     type(e).__name__,
                     e,
                 )
+                # Still inject empty-rail so the model cannot pretend no attempt ran.
+                try:
+                    self.st.messages.append(
+                        {
+                            "role": "user",
+                            "content": format_news_empty_block(str(t))
+                            + f" (tool error: {type(e).__name__})",
+                        }
+                    )
+                except Exception:
+                    pass
 
     def prefetch_earnings_for_ticker(self) -> None:
         """Always pull last+next earnings for stock research intents.

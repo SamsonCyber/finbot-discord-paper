@@ -84,27 +84,58 @@ def get_news(ticker: str, max_items: int = 10) -> dict:
     Fetch recent news for a ticker via yfinance.
 
     Returns list of headlines with timestamps and publishers.
-    The sentiment analyst uses these to gauge market narrative.
+    Blank titles never count (normalize drops them). Empty feed is a valid
+    structured outcome (news_count=0), not a silent fail.
     """
+    import logging
+
+    log = logging.getLogger("equity_research.analysis")
     _require_yfinance()
 
-    stock = yf.Ticker(ticker)
+    t = (ticker or "").strip().upper()
+    try:
+        max_n = max(1, min(30, int(max_items)))
+    except (TypeError, ValueError):
+        max_n = 10
+
+    if not t:
+        return {
+            "ticker": "",
+            "news_count": 0,
+            "articles": [],
+            "reliability": "PROBABLE",
+            "source": "yfinance",
+            "error": "empty_ticker",
+        }
 
     try:
+        stock = yf.Ticker(t)
         news = stock.news or []
-    except Exception:
+    except Exception as e:
+        log.warning("get_news yfinance failed ticker=%s: %s: %s", t, type(e).__name__, e)
+        news = []
+        return {
+            "ticker": t,
+            "news_count": 0,
+            "articles": [],
+            "reliability": "PROBABLE",
+            "source": "yfinance",
+            "error": f"{type(e).__name__}: {e}",
+        }
+
+    if not isinstance(news, list):
         news = []
 
     items: list[dict[str, Any]] = []
     for article in news:
-        if len(items) >= int(max_items):
+        if len(items) >= max_n:
             break
         row = normalize_yfinance_news_item(article)
-        if row:
+        if row and str(row.get("title") or "").strip():
             items.append(row)
 
     return {
-        "ticker": ticker,
+        "ticker": t,
         "news_count": len(items),
         "articles": items,
         "reliability": "PROBABLE",

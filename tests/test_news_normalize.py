@@ -90,3 +90,36 @@ def test_get_news_does_not_emit_blank_rows(monkeypatch):
     titles = [a["title"] for a in out["articles"]]
     assert titles == ["Headline A", "Legacy B"]
     assert all(a["title"] for a in out["articles"])
+
+
+def test_registry_get_news_call_path(monkeypatch):
+    """Real ToolRegistry.call('get_news') unwraps to articles with titles."""
+    from src.agent.tools.registry import ToolRegistry
+
+    nested = [
+        {
+            "content": {
+                "title": "Registry path headline",
+                "provider": {"displayName": "Wire"},
+                "canonicalUrl": {"url": "https://ex.com/r"},
+            }
+        }
+    ]
+
+    class _T:
+        news = nested
+
+    import src.analysis.news as news_mod
+
+    monkeypatch.setattr(news_mod, "yf", type("Y", (), {"Ticker": lambda *a, **k: _T()})())
+    monkeypatch.setattr(news_mod, "_require_yfinance", lambda: None)
+
+    tr = ToolRegistry()
+    out = tr.call("get_news", {"ticker": "ONDS", "max_items": 5}, is_owner=True)
+    assert isinstance(out, dict)
+    assert out.get("tool") == "get_news" or "value" in out
+    val = out.get("value") if isinstance(out.get("value"), dict) else out
+    assert isinstance(val, dict)
+    assert int(val.get("news_count") or 0) >= 1
+    arts = val.get("articles") or []
+    assert arts and arts[0].get("title") == "Registry path headline"
