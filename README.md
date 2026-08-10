@@ -39,13 +39,32 @@ Quarantined trees live under `legacy/` with stubs in `src/backtesting` and `src/
 
 ## Setup (local)
 
+There is **no** `requirements.txt`. Install from `pyproject.toml`:
+
 ```bash
 python -m venv .venv
 # Windows: .venv\Scripts\activate
 # Unix:    source .venv/bin/activate
-pip install -r requirements.txt   # or pyproject deps if present
-export PYTHONPATH=.
+pip install -e ".[dev]"
+# Optional extras for charts / full agent surface / legacy:
+# pip install -e ".[agent,charts]"
 ```
+
+**Success signal (offline):**
+
+```bash
+python -m pytest tests/ -q
+# expect: many passed, 0 failed (suite is large; 4 skips OK)
+```
+
+**Run Discord bot (needs secrets):**
+
+```bash
+python -m src.discord
+# or: equity-research-agent
+```
+
+Without a Discord token and LLM keys the bot will exit; that is expected. Research tools also need market/API keys for live data.
 
 Secrets stay out of git. Put one-line files under `~/.secrets/` (or a directory pointed to by the secrets-dir env var used in code).
 
