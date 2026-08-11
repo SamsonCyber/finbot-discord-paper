@@ -16,10 +16,11 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
-import discord
 from discord.ext import commands
 
-from .config import BOT_TOKEN_FILE, AGENTIC_ONLY, DM_CHAT_CONFIG
+import discord
+
+from .config import AGENTIC_ONLY, BOT_TOKEN_FILE, DM_CHAT_CONFIG
 
 # ── Bot Setup ─────────────────────────────────────────────────────────
 
@@ -48,13 +49,14 @@ async def on_ready():
         return
 
     # ── Full agent path (AGENTIC_ONLY=False) ─────────────────────────
-    from .config import (
-        ALERT_CHANNEL_ID, ALERT_CHANNEL_NAME,
-        NEWS_CHANNEL_ID, NEWS_CHANNEL_NAME, SCANNER_CHANNEL_NAME,
-        FEEDBACK_CHANNEL_NAME, SUCCESS_COLOR, REALTIME_SCANNER_CONFIG,
-    )
-    from .utils import embed, load_subs, load_prefs
     from . import feeds
+    from .config import (
+        ALERT_CHANNEL_ID,
+        ALERT_CHANNEL_NAME,
+        NEWS_CHANNEL_ID,
+        REALTIME_SCANNER_CONFIG,
+    )
+    from .utils import load_prefs, load_subs
 
     feeds.subscriptions = load_subs()
     feeds.user_prefs = load_prefs()
@@ -77,9 +79,13 @@ async def on_ready():
 
     # Background loops + realtime scanner (full mode only)
     from .commands import (
-        scan_rumors_loop, daily_scanner_loop, daily_signal_loop,
-        weekly_scoreboard_loop, weekly_backtest_loop, weekly_discovery_loop,
+        daily_scanner_loop,
         daily_setup_loop,
+        daily_signal_loop,
+        scan_rumors_loop,
+        weekly_backtest_loop,
+        weekly_discovery_loop,
+        weekly_scoreboard_loop,
     )
     bot.loop.create_task(scan_rumors_loop(bot))
     bot.loop.create_task(daily_scanner_loop(bot))
@@ -145,9 +151,9 @@ def main():
     if AGENTIC_ONLY:
         # Hermes-style gateway: event-driven DMs, no agent until authorized.
         try:
+            from src.agent.grok_client import has_grok_credentials
             from src.gateway.chat_log import setup_finbot_logging
             from src.gateway.discord_bridge import register_gateway
-            from src.agent.grok_client import has_grok_credentials
 
             setup_finbot_logging()
             bridge = register_gateway(bot, config=DM_CHAT_CONFIG)
@@ -172,8 +178,8 @@ def main():
         register_commands(bot)
 
         try:
-            from src.gateway.discord_bridge import register_gateway
             from src.agent.grok_client import has_grok_credentials
+            from src.gateway.discord_bridge import register_gateway
 
             bridge = register_gateway(bot, config=DM_CHAT_CONFIG)
             print(f"  Gateway: allowlist={len(bridge.pipeline._allowlist)} "

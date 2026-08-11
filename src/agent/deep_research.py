@@ -431,7 +431,7 @@ class DeepResearchRunner:
         def _chart():
             if not self.include_chart:
                 return {"skipped": True}, []
-            r = _unwrap(self._call("chart_tv", ticker=t, timeframe="D"))
+            r = _unwrap(self._call("chart", ticker=t, timeframe="D"))
             path = r.get("image_path")
             if path:
                 attachments.append(str(path))
@@ -441,7 +441,7 @@ class DeepResearchRunner:
             elif r.get("image_ready"):
                 # keep error note but mark usable
                 r["usable"] = True
-            return r, ["chart_tv"]
+            return r, ["chart"]
 
         phase("chart", _chart)
 

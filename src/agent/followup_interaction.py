@@ -8,7 +8,6 @@ import threading
 from typing import Any
 
 import discord
-
 from src.agent.followup_actions import parse_followup_id, prompt_for_action
 
 log = logging.getLogger("finbot.followup_interaction")
@@ -146,8 +145,8 @@ async def handle_followup_component(interaction: discord.Interaction) -> bool:
     is_owner = clicker in (getattr(bridge.pipeline, "_owners", None) or set())
 
     async def _run() -> None:
-        from src.gateway.delivery import load_discord_files, send_chunked_message
         from src.discord.config import BOT_FOOTER, BRAND_COLOR
+        from src.gateway.delivery import load_discord_files, send_chunked_message
 
         cancel_event = threading.Event()
         try:

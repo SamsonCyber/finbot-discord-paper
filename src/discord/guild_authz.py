@@ -8,7 +8,7 @@ share one gate.
 from __future__ import annotations
 
 import os
-from typing import Iterable
+from collections.abc import Iterable
 
 
 def owner_id_set(

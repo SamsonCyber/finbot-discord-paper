@@ -85,10 +85,10 @@ def gate_model_fetch_proposals(agent_text: str, **kwargs: Any) -> dict[str, Any]
 
         return gate_proposed_fetches(agent_text or "", **kwargs).to_dict()
     except ImportError:
-        from src.agent.egress import validate_url
-
         # Minimal extract: urls in quotes after web_fetch / TOOL_CALL
         import re
+
+        from src.agent.egress import validate_url
 
         urls = re.findall(
             r"https?://[^\s\"'<>\]]+",

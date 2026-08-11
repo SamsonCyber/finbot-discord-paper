@@ -113,7 +113,7 @@ _PATH_FALLBACK: dict[str, dict[str, Any]] = {
         "optional": [
             "get_ohlcv",
             "get_news",
-            "chart_tv",
+            "chart",
             "get_short_interest",
             "get_earnings",
             "position_size",
@@ -124,12 +124,12 @@ _PATH_FALLBACK: dict[str, dict[str, Any]] = {
     },
     "deep": {
         "steps": ["deep_research"],
-        "optional": ["board_list", "add_thesis_note", "chart_tv", "get_earnings"],
+        "optional": ["board_list", "add_thesis_note", "chart", "get_earnings"],
     },
     "why_move": {
         "steps": ["catalyst_pack", "get_ohlcv", "get_sec_filings"],
         "optional": [
-            "x_search_ticker",
+            "x_search",
             "get_news",
             "web_news_search",
             "get_sec_filing_body",
@@ -142,7 +142,7 @@ _PATH_FALLBACK: dict[str, dict[str, Any]] = {
         "steps": ["list_scan_presets", "run_scan"],
         "optional": [
             "run_custom_scan",
-            "chart_tv",
+            "chart",
             "dossier_quick",
             "index_snapshot",
             "market_session",
@@ -157,7 +157,7 @@ _PATH_FALLBACK: dict[str, dict[str, Any]] = {
         "optional": ["run_scan", "run_custom_scan", "market_session"],
     },
     "chart": {
-        "steps": ["chart_tv", "tv_levels"],
+        "steps": ["chart", "tv_levels"],
         "optional": ["explain_ta", "get_chart_history", "get_ohlcv", "get_technicals"],
     },
     "sec_claim": {
@@ -166,7 +166,7 @@ _PATH_FALLBACK: dict[str, dict[str, Any]] = {
     },
     "compare": {
         "steps": ["compare_tickers"],
-        "optional": ["chart_tv", "dossier_quick", "get_ohlcv", "get_short_interest"],
+        "optional": ["chart", "dossier_quick", "get_ohlcv", "get_short_interest"],
     },
     "return": {
         "steps": ["session_return_brief"],
@@ -174,7 +174,7 @@ _PATH_FALLBACK: dict[str, dict[str, Any]] = {
     },
     "thesis_writeup": {
         "steps": ["compile_thesis_report", "get_ohlcv"],
-        "optional": ["chart_tv", "board_list", "deep_research"],
+        "optional": ["chart", "board_list", "deep_research"],
     },
     "note": {
         "steps": ["add_thesis_note"],
@@ -230,15 +230,15 @@ _PATH_FALLBACK: dict[str, dict[str, Any]] = {
             "position_size",
             "get_insider_trades",
             "web_search",
-            "web_search_ticker",
+            "web_search",
             "web_news_search",
             "web_fetch",
             "x_search",
-            "x_search_ticker",
+            "x_search",
             "get_sec_filings",
             "get_sec_filing_body",
             "audit_claim",
-            "chart_tv",
+            "chart",
             "compare_tickers",
             "deep_research",
             "dossier_deep",
@@ -377,14 +377,14 @@ _KIND_HINT: dict[str, str] = {
     CHART: (
         "Path chart → if a [CHART READ] block says image_attached=true, write the "
         "human chart shape (header, take, Today, Levels, Watching) — do not re-call "
-        "chart_tv. If image_attached=false, use remaining tool rounds: chart_tv / "
+        "chart. If image_attached=false, use remaining tool rounds: chart / "
         "resolve_company on the sticky ticker only. Never invent symbols from English "
         "(didn't → DIDN is forbidden). Never image_ready dumps. No full dossier."
     ),
     CASUAL: (
         "Path casual_ticker → call dossier_quick once (pack; includes SEC list). "
         "Short take + numbers. Cite form+filed when EDGAR rows are present. "
-        "Manual ohlcv/news/chart_tv only if pack fails or user wants a chart. "
+        "Manual ohlcv/news/chart only if pack fails or user wants a chart. "
         "Never claim a chart queued without a real attach. "
         "board_list only if thesis talk starts."
     ),
@@ -837,7 +837,7 @@ def classify_intent(
             max_tokens=4096,
             hint=(
                 "CHART RETRY: prior turn claimed a chart but user got no PNG. "
-                "Call chart_tv for the sticky/active ticker NOW. "
+                "Call chart for the sticky/active ticker NOW. "
                 "You have tool rounds left — use them. "
                 "Do not invent a new symbol from words like didn't/failed/pull (DIDN is not a ticker). "
                 "If pull fails again: one short fail line, no multi-section essay."

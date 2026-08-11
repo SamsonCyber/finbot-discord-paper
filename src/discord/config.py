@@ -11,7 +11,7 @@ from pathlib import Path
 
 def _bot_token_file() -> Path:
     try:
-        from src.agent.secrets_paths import resolve_secret_file, prefer_secrets_dir
+        from src.agent.secrets_paths import prefer_secrets_dir, resolve_secret_file
 
         found = resolve_secret_file("trading_bot_token.txt")
         if found:
@@ -63,7 +63,7 @@ def _chart_token_file() -> Path:
     if env:
         return Path(env)
     try:
-        from src.agent.secrets_paths import resolve_secret_file, prefer_secrets_dir
+        from src.agent.secrets_paths import prefer_secrets_dir, resolve_secret_file
 
         found = resolve_secret_file("raven_chart_token.txt")
         if found:
@@ -347,6 +347,7 @@ AGENTIC_ONLY = True
 
 # Guild @agent (main chat in front of the boys) — only when mentioned.
 import os as _os_gm
+
 _gm = (_os_gm.environ.get("FINBOT_GUILD_MENTIONS") or "1").strip().lower()
 DM_CHAT_CONFIG["guild_mentions_enabled"] = _gm not in ("0", "false", "off", "no")
 _gch = (_os_gm.environ.get("FINBOT_GUILD_CHANNEL_IDS") or "").strip()

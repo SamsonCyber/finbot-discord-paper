@@ -50,6 +50,7 @@ _CACHEABLE: set[str] = {
     "web_search_ticker",
     "web_news_search",
     "get_sec_filings",
+    "get_fed_odds",
     "chart",
     "chart_tv",
     "chart_quick",
@@ -57,6 +58,8 @@ _CACHEABLE: set[str] = {
     "explain_ta",
     "index_snapshot",
     "chase_guard",
+    "position_size",
+    "compare_tickers",
 }
 
 # Never cache (v1)
@@ -100,10 +103,12 @@ _DEFAULTS: dict[str, dict[str, Any]] = {
         "use_levels": True,
     },
     "get_technicals": {"period": "6mo"},
-    "web_search": {"limit": 8},
+    "web_search": {"limit": 8, "angle": "news", "ticker": "", "query": ""},
     "web_search_ticker": {"angle": "news", "limit": 8},
     "web_news_search": {"limit": 8},
     "get_sec_filings": {"limit": 10, "form_types": ""},
+    "get_fed_odds": {},
+    "chart": {"timeframe": "D"},
     "chart_tv": {"timeframe": "D"},
     "chart_quick": {"timeframe": "D"},
     "tv_levels": {"timeframe": "D"},
