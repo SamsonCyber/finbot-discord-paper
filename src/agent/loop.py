@@ -218,16 +218,10 @@ class ResearchAgent:
         # Bind prefs for this turn so chart/tools see defaults
         from src.agent.intent import (
             BANTER,
-            CASUAL,
             CHART,
-            DEEP,
-            RESEARCH,
-            SCAN,
-            WHY_MOVE,
             build_intent_context,
             classify_intent,
             filter_tools_schema,
-            is_scan_meta_text,
             is_sticky_restore_text,
         )
         from src.agent.user_prefs import UserPreferences, bind_turn, unbind_turn
@@ -383,7 +377,7 @@ class ResearchAgent:
         try:
             PrefetchRunner(st).run_all()
 
-            
+
             # No progress until a tool actually runs (keeps short replies clean)
             loop_n = max(1, max_rounds) if max_rounds > 0 else 1
             for _ in range(loop_n):

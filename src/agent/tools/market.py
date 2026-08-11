@@ -7,7 +7,7 @@ import re
 from concurrent.futures import ThreadPoolExecutor
 from typing import Any
 
-from .common import _err, _wrap
+from .common import _err, _now_iso, _wrap
 
 
 class MarketToolsMixin:
@@ -393,17 +393,105 @@ class MarketToolsMixin:
         }
         return _wrap("run_custom_scan", "tv_screener:custom", slim)
 
+
+    def _discover_scan_fields(
+        self,
+        query: str,
+        asset: str = "stock",
+        limit: int = 25,
+    ) -> dict[str, Any]:
+        """Search screener field ids offline (+ optional tvscreener)."""
+        try:
+            from src.feeds.scan_fields import discover_scan_fields
+        except Exception as e:
+            return _wrap(
+                "discover_scan_fields",
+                "unavailable",
+                {"ok": False, "fields": [], "error": f"scan_fields import failed: {e}"},
+            )
+        try:
+            lim = max(1, min(int(limit or 25), 50))
+        except (TypeError, ValueError):
+            lim = 25
+        try:
+            out = discover_scan_fields(
+                query or "",
+                asset=(asset or "stock").strip() or "stock",
+                limit=lim,
+            )
+        except Exception as e:
+            return _wrap(
+                "discover_scan_fields",
+                "scan_fields",
+                {"ok": False, "fields": [], "error": str(e)},
+            )
+        if not isinstance(out, dict):
+            out = {"ok": True, "value": out}
+        return _wrap("discover_scan_fields", "scan_fields", out)
+
+    def _run_crypto_scan(
+        self,
+        limit: int = 15,
+        min_change_pct: float | None = None,
+    ) -> dict[str, Any]:
+        """Crypto movers screen via scan_fields.run_crypto_movers (soft-fail)."""
+        try:
+            from src.feeds.scan_fields import run_crypto_movers
+        except Exception as e:
+            return _wrap(
+                "run_crypto_scan",
+                "unavailable",
+                {
+                    "ok": False,
+                    "results": [],
+                    "error": f"scan_fields import failed: {e}",
+                    "note": "Install tvscreener for crypto movers",
+                },
+            )
+        try:
+            lim = max(1, min(int(limit or 15), 40))
+        except (TypeError, ValueError):
+            lim = 15
+        try:
+            mcp = (
+                None
+                if min_change_pct is None or min_change_pct == ""
+                else float(min_change_pct)
+            )
+        except (TypeError, ValueError):
+            mcp = None
+        try:
+            out = run_crypto_movers(limit=lim, min_change_pct=mcp)
+        except Exception as e:
+            return _wrap(
+                "run_crypto_scan",
+                "crypto",
+                {"ok": False, "results": [], "error": str(e)},
+            )
+        if not isinstance(out, dict):
+            out = {"ok": True, "value": out}
+        if "results" not in out and "rows" in out:
+            out = dict(out)
+            out["results"] = out.get("rows") or []
+        return _wrap("run_crypto_scan", "crypto", out)
+
     def _get_insider_trades(self, ticker: str, limit: int = 10) -> dict[str, Any]:
+        tk = ticker.upper().strip()
+        try:
+            lim = max(1, min(int(limit or 10), 40))
+        except (TypeError, ValueError):
+            lim = 10
         data = None
         source = "unknown"
-        # Prefer scanner_context Finnhub path (sync, used in production)
+        # Prefer Finnhub (1y window); fall through on hard miss only.
         try:
             from src.feeds.scanner_context import get_insider_trades as finnhub_insider
 
-            data = finnhub_insider(ticker.upper().strip())
+            data = finnhub_insider(tk, days=365)
             source = "finnhub_insider"
         except Exception:
             data = None
+        # Empty live window is still a success shape; only None means backend fail.
         if data is None:
             try:
                 from src.feeds import insider_trades as mod
@@ -412,7 +500,7 @@ class MarketToolsMixin:
                     mod, "fetch_insider_trades", None
                 )
                 if fn is not None:
-                    data = fn(ticker.upper().strip())
+                    data = fn(tk)
                     source = "sec_edgar_form4"
             except Exception as e:
                 return _err("get_insider_trades", e)
@@ -420,12 +508,30 @@ class MarketToolsMixin:
             return _wrap(
                 "get_insider_trades",
                 source,
-                {"ticker": ticker.upper().strip(), "note": "no insider data available"},
+                {
+                    "ticker": tk,
+                    "trades": [],
+                    "count": 0,
+                    "live": False,
+                    "ok": False,
+                    "error": "insider backend unavailable (no Finnhub key/response, no Form4)",
+                    "note": "no insider data available",
+                },
             )
         if isinstance(data, list):
-            data = data[: int(limit)]
-        elif isinstance(data, dict) and "trades" in data and isinstance(data["trades"], list):
-            data = {**data, "trades": data["trades"][: int(limit)]}
+            data = {"ticker": tk, "trades": data[:lim], "count": min(len(data), lim), "live": True}
+        elif isinstance(data, dict):
+            data = dict(data)
+            if "trades" in data and isinstance(data["trades"], list):
+                data["trades"] = data["trades"][:lim]
+                data["count"] = len(data["trades"])
+            # Honest empty window: keep live=True when Finnhub answered
+            if data.get("error") and data.get("live") is not True:
+                data.setdefault("ok", False)
+            elif not (data.get("trades") or data.get("insider_purchases") or data.get("insider_sales")):
+                data.setdefault("note", "no insider transactions in window")
+                data.setdefault("trades", [])
+                data.setdefault("count", 0)
         return _wrap("get_insider_trades", source, data)
 
     def _get_congressional_trades(self, ticker: str) -> dict[str, Any]:
@@ -1022,6 +1128,137 @@ class MarketToolsMixin:
         out["market_regime"] = (macro or {}).get("market_regime")
         out["vix_level"] = (macro or {}).get("vix_level")
         return _wrap("index_snapshot", "yfinance_batch", out)
+
+    def _position_size(
+        self,
+        entry: float | None = None,
+        invalidation: float | None = None,
+        risk_pct: float = 1.0,
+        account_equity: float = 10_000.0,
+        side: str = "long",
+        ticker: str = "",
+        use_levels: bool = False,
+        timeframe: str = "D",
+    ) -> dict[str, Any]:
+        """Shares / 1R from entry + invalidation (or tv_levels supports)."""
+        from src.analysis.position_size import (
+            compute_position_size,
+            compute_position_size_from_levels,
+        )
+
+        try:
+            entry_f = float(entry) if entry is not None and entry != "" else None
+        except (TypeError, ValueError):
+            entry_f = None
+        try:
+            inv_f = (
+                float(invalidation) if invalidation is not None and invalidation != "" else None
+            )
+        except (TypeError, ValueError):
+            inv_f = None
+        try:
+            rp = float(risk_pct)
+        except (TypeError, ValueError):
+            rp = 1.0
+        try:
+            eq = float(account_equity)
+        except (TypeError, ValueError):
+            eq = 10_000.0
+
+        levels: dict[str, Any] | None = None
+        want_levels = bool(use_levels) or (inv_f is None and (ticker or "").strip())
+        if want_levels and (ticker or "").strip():
+            try:
+                lv = self._tv_levels(self._tk(ticker), timeframe=timeframe or "D")
+                raw = lv.get("value") if isinstance(lv, dict) else None
+                if isinstance(raw, dict):
+                    levels = raw
+                    if entry_f is None:
+                        entry_f = raw.get("price") or raw.get("last") or raw.get("current_price")
+                        try:
+                            entry_f = float(entry_f) if entry_f is not None else None
+                        except (TypeError, ValueError):
+                            entry_f = None
+            except Exception:
+                levels = None
+
+        if want_levels or levels is not None:
+            val = compute_position_size_from_levels(
+                entry=entry_f,
+                levels=levels,
+                risk_pct=rp,
+                account_equity=eq,
+                side=side or "long",
+                invalidation=inv_f,
+            )
+        else:
+            if entry_f is None or inv_f is None:
+                return {
+                    "tool": "position_size",
+                    "as_of": _now_iso(),
+                    "error": "entry and invalidation required (or ticker + use_levels)",
+                }
+            val = compute_position_size(
+                entry=entry_f,
+                invalidation=inv_f,
+                risk_pct=rp,
+                account_equity=eq,
+                side=side or "long",
+            )
+        if isinstance(val, dict) and val.get("error"):
+            return _wrap("position_size", "position_size", val)
+        return _wrap("position_size", "position_size", val)
+
+    def _elliott_wave(
+        self,
+        ticker: str = "",
+        enable: bool | None = None,
+        closes: list | None = None,
+        period: str = "6mo",
+    ) -> dict[str, Any]:
+        """Optional Elliott impulse (flag-gated). Prefer enable=true or env flag."""
+        from src.analysis.elliott_wave import detect_elliott
+
+        series: list[Any]
+        if closes is not None:
+            series = list(closes)
+        elif (ticker or "").strip():
+            try:
+                from src.analysis.toolkit import get_ohlcv
+
+                o = get_ohlcv(self._tk(ticker), period=period or "6mo", interval="1d")
+                # Prefer close series if present; else skip with reason
+                bars = o.get("closes") or o.get("close") or o.get("history_closes")
+                if not bars and isinstance(o.get("bars"), list):
+                    bars = [b.get("close") for b in o["bars"] if isinstance(b, dict)]
+                if not bars:
+                    # Best-effort: yfinance path often only returns summary fields
+                    hist = None
+                    try:
+                        from src.analysis.toolkit import _get_history
+
+                        hist = _get_history(self._tk(ticker), period=period or "6mo", interval="1d")
+                    except Exception:
+                        hist = None
+                    if hist is not None and hasattr(hist, "Close"):
+                        bars = list(hist["Close"].dropna().astype(float).values)
+                    elif hist is not None and hasattr(hist, "close"):
+                        bars = list(hist["close"].dropna().astype(float).values)
+                series = list(bars or [])
+            except Exception as e:
+                return _err("elliott_wave", e)
+        else:
+            return {
+                "tool": "elliott_wave",
+                "as_of": _now_iso(),
+                "error": "ticker or closes required",
+            }
+
+        val = detect_elliott(series, enable=enable)
+        if (ticker or "").strip():
+            val = dict(val)
+            val["ticker"] = self._tk(ticker) if ticker else ticker
+        return _wrap("elliott_wave", "elliott_wave", val)
 
     def _chase_guard(self, ticker: str) -> dict[str, Any]:
         from src.analysis.toolkit import get_ohlcv, get_technicals

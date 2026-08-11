@@ -7,6 +7,9 @@ No Z-class tools. No secret/shell/order tools.
 
 Z / FORBIDDEN: nobody, including owners. Structural agency limit (OWASP ASI02 / LLM08).
 Used by ToolRegistry and loop.py.
+
+SURFACE_HIDDEN: still callable (handlers + tier) for backcompat / internal packs,
+but never listed in openai_tools / names() model surface.
 """
 
 from __future__ import annotations
@@ -42,18 +45,30 @@ FORBIDDEN: set[str] = {
 }
 
 # Explicitly owner-only research/impact tools (never friends). Never put Z names here.
+# Only names that exist (or will exist) as real research surface for owners.
 OWNER_ONLY: set[str] = {
     "pine_compile",
     "pine_get_errors",
     "pine_validate_snippet",
     "pine_explain",
-    "pine_run",
-    "pine_save",
-    "tv_draw",
-    "get_paper_portfolio",
-    "get_portfolio_risk",
     # Expensive multi-phase pack — owner only (friend cost DoS).
     "deep_research",
+    # Heavier / legacy packs — not the casual friend path.
+    "dossier_deep",
+    "get_full_dossier",
+    # Custom / crypto screener (run_scan stays friend).
+    "run_custom_scan",
+    "run_crypto_scan",
+    "discover_scan_fields",
+}
+
+# Registered aliases / folded tools: callable for backcompat and internal packs,
+# never listed on the model tool surface (openai_tools / names).
+SURFACE_HIDDEN: set[str] = {
+    "chart_tv",  # alias of chart
+    "chart_quick",  # deprecated local-only alias of chart
+    "web_search_ticker",  # folded into web_search(ticker=…)
+    "x_search_ticker",  # folded into x_search(ticker=…)
 }
 
 # Friend tools (safe research surface) - read-only market + web + X + charts
@@ -61,10 +76,8 @@ OWNER_ONLY: set[str] = {
 FRIEND_TOOLS: set[str] = {
     "web_fetch",
     "web_search",
-    "web_search_ticker",
     "web_news_search",
     "x_search",
-    "x_search_ticker",
     "x_user_lookup",
     "get_ohlcv",
     "get_technicals",
@@ -91,10 +104,9 @@ FRIEND_TOOLS: set[str] = {
     "list_heatmap_themes",
     "market_session",
     "run_scan",
+    "list_scan_presets",
     "dossier_quick",
-    "dossier_deep",
     "catalyst_pack",
-    "get_full_dossier",
     "extract_tickers",
     "resolve_company",
     "chase_guard",
@@ -102,8 +114,11 @@ FRIEND_TOOLS: set[str] = {
     "list_tools",
     "explain_ta",
     "chart",
+    # Hidden aliases stay friend-callable for prefetch/packs/old transcripts
     "chart_tv",
     "chart_quick",
+    "web_search_ticker",
+    "x_search_ticker",
     "tv_levels",
     "get_user_prefs",
     "set_user_pref",
@@ -154,3 +169,10 @@ def is_allowed(name: str, is_owner: bool) -> bool:
     if is_owner:
         return True  # owners get full research catalog (non-Z)
     return get_tool_tier(name) == "friend"
+
+
+def is_model_surface(name: str, is_owner: bool) -> bool:
+    """True when the tool may appear in openai_tools / names() for this tier."""
+    if name in SURFACE_HIDDEN:
+        return False
+    return is_allowed(name, is_owner)

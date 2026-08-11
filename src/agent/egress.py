@@ -161,6 +161,13 @@ def validate_url(
         return EgressVerdict(False, f"scheme not allowed: {scheme or 'none'}")
     if scheme in {"file", "javascript", "data", "ftp", "gopher"}:
         return EgressVerdict(False, f"scheme blocked: {scheme}")
+    # Reject userinfo (https://user:pass@host or https://evil@allowlisted/).
+    # urlparse may still report allowlisted hostname; credentials/confusion risk.
+    if parsed.username is not None or parsed.password is not None:
+        return EgressVerdict(False, "userinfo not allowed in url", url=raw)
+    netloc = parsed.netloc or ""
+    if "@" in netloc:
+        return EgressVerdict(False, "userinfo not allowed in url", url=raw)
     host = (parsed.hostname or "").lower()
     if not host:
         return EgressVerdict(False, "no host", url=raw)

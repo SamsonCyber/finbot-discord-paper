@@ -6,8 +6,9 @@ import logging
 import os
 import threading
 import time
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor, as_completed
-from typing import Any, Callable
+from typing import Any
 
 from .common import _err, _now_iso, _wrap
 
@@ -452,29 +453,69 @@ class ResearchToolsMixin:
                 return "sec_filings", {"error": str(e)}, None
 
         def _x() -> tuple[str, Any, str | None]:
+            """X is the catalyst long pole (SuperGrok). Cap wait so other parts win wall."""
+            import os
+            from concurrent.futures import ThreadPoolExecutor as _Pool
+            from concurrent.futures import TimeoutError as FuturesTimeout
+
             try:
-                from src.agent.tool_cache import cached_invoke
+                x_timeout = float(os.environ.get("FINBOT_CATALYST_X_TIMEOUT", "5") or 5)
+            except (TypeError, ValueError):
+                x_timeout = 5.0
+            x_timeout = max(1.0, min(x_timeout, 30.0))
 
-                def _x_live() -> dict[str, Any]:
-                    return self._x_search_ticker(t, limit=5)
+            def _x_inner() -> tuple[str, Any, str | None]:
+                try:
+                    from src.agent.tool_cache import cached_invoke
 
-                xout = cached_invoke(
-                    _x_live,
-                    "x_search_ticker",
-                    {"ticker": t, "limit": 5},
-                )
-                val = xout.get("value") if isinstance(xout, dict) else xout
-                if isinstance(val, dict) and val.get("ok"):
-                    return "x_posts", val, "x_search_ticker"
-                if isinstance(val, dict) and val.get("error"):
-                    return (
-                        "x_posts",
-                        {"ok": False, "error": val.get("error"), "posts": []},
-                        None,
+                    def _x_live() -> dict[str, Any]:
+                        return self._x_search(ticker=t, limit=3)
+
+                    xout = cached_invoke(
+                        _x_live,
+                        "x_search",
+                        {"ticker": t, "limit": 3},
                     )
-                return "x_posts", val, None
+                    val = xout.get("value") if isinstance(xout, dict) else xout
+                    if isinstance(val, dict) and val.get("ok"):
+                        return "x_posts", val, "x_search"
+                    if isinstance(val, dict) and val.get("error"):
+                        return (
+                            "x_posts",
+                            {"ok": False, "error": val.get("error"), "posts": []},
+                            None,
+                        )
+                    return "x_posts", val, None
+                except Exception as e:
+                    return "x_posts", {"ok": False, "error": str(e), "posts": []}, None
+
+            # Do NOT use `with ThreadPoolExecutor` here: on timeout the context
+            # manager shutdown(wait=True) would block until SuperGrok finishes.
+            xp = _Pool(max_workers=1, thread_name_prefix="era-cat-x")
+            try:
+                fut = xp.submit(_x_inner)
+                return fut.result(timeout=x_timeout)
+            except FuturesTimeout:
+                return (
+                    "x_posts",
+                    {
+                        "ok": False,
+                        "error": f"x_timeout_{x_timeout:.0f}s",
+                        "posts": [],
+                        "note": "catalyst continues without X; call x_search separately if needed",
+                    },
+                    None,
+                )
             except Exception as e:
                 return "x_posts", {"ok": False, "error": str(e), "posts": []}, None
+            finally:
+                try:
+                    xp.shutdown(wait=False, cancel_futures=True)
+                except TypeError:
+                    # py<3.9 cancel_futures missing
+                    xp.shutdown(wait=False)
+                except Exception:
+                    pass
 
         jobs = [_price, _news, _web, _si, _opt, _sec, _x]
         part_order = [

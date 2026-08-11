@@ -7,9 +7,9 @@ Event-driven only (discord.py Gateway). No polling.
 from __future__ import annotations
 
 import asyncio
-import re
 import logging
 import queue
+import re
 import threading
 import time
 from typing import Any
@@ -668,9 +668,8 @@ def register_gateway(bot: discord.Client, config: dict[str, Any] | None = None):
     # Shared component router: bug report + agent follow-up buttons.
     # One on_interaction only (discord.py last-writer wins if split).
     try:
-        from src.agent.followup_interaction import set_bridge
         from src.agent.bug_interaction import handle_bug_component
-        from src.agent.followup_interaction import handle_followup_component
+        from src.agent.followup_interaction import handle_followup_component, set_bridge
 
         set_bridge(bridge)
 

@@ -251,6 +251,91 @@ class ChartToolsMixin:
         # Alias: same core forced local-only (legacy name).
         return self._chart(ticker, timeframe, tool_name="chart_quick", force_local=True)
 
+    def _describe_chart_image(
+        self,
+        path: str = "",
+        ticker: str = "",
+        timeframe: str = "D",
+        prompt: str = "",
+    ) -> dict[str, Any]:
+        """MiniMax vision on a chart PNG under data/agent_charts only (path sandbox)."""
+        from src.agent.chart_tools import chart_dir, resolve_safe_chart_image
+        from src.agent.vision_minimax import describe_image_file, vision_enabled
+
+        if not vision_enabled():
+            return {
+                "tool": "describe_chart_image",
+                "as_of": _now_iso(),
+                "error": "FINBOT_CHART_VISION disabled",
+            }
+
+        img_path = (path or "").strip()
+        t = (ticker or "").strip().upper()
+        tf = (timeframe or "D").strip() or "D"
+
+        if not img_path:
+            try:
+                t2, tf2, _notes = self._resolve_chart_target(ticker or "last", timeframe or None)
+                t, tf = t2, tf2
+            except ValueError:
+                pass
+            try:
+                d = chart_dir()
+                candidates = sorted(
+                    list(d.glob(f"{t}_*.png")) + list(d.glob(f"{t}_*.jpg")),
+                    key=lambda p: p.stat().st_mtime,
+                    reverse=True,
+                )
+                if candidates:
+                    img_path = str(candidates[0])
+            except Exception:
+                pass
+
+        if not img_path:
+            return {
+                "tool": "describe_chart_image",
+                "as_of": _now_iso(),
+                "error": "no image path; call chart first or pass path= under agent_charts",
+            }
+
+        try:
+            safe = resolve_safe_chart_image(img_path)
+            img_path = str(safe)
+        except ValueError as e:
+            return {
+                "tool": "describe_chart_image",
+                "as_of": _now_iso(),
+                "error": f"path denied: {e}",
+            }
+
+        result = describe_image_file(
+            img_path,
+            prompt=(prompt or None),
+            ticker=t or None,
+            timeframe=tf or None,
+        )
+        if not result.get("ok"):
+            return {
+                "tool": "describe_chart_image",
+                "as_of": _now_iso(),
+                "error": result.get("error") or "vision failed",
+                "path": img_path,
+            }
+        return _wrap(
+            "describe_chart_image",
+            f"vision:{result.get('provider') or 'minimax'}",
+            {
+                "path": img_path,
+                "ticker": t,
+                "timeframe": tf,
+                "vision_read": result.get("text"),
+                "model": result.get("model"),
+                "provider": result.get("provider"),
+                "usage": result.get("usage"),
+                "note": "Visual structure from MiniMax M3. Tape prices still come from market tools.",
+            },
+        )
+
     def _tv_levels(self, ticker: str, timeframe: str = "D") -> dict[str, Any]:
         from src.agent.chart_tools import grounded_levels
         from src.agent.user_prefs import bound_prefs
@@ -281,13 +366,17 @@ class ChartToolsMixin:
 
     def _compare_tickers(
         self,
-        tickers: list | None = None,
+        tickers: list | str | None = None,
         tickers_csv: str = "",
     ) -> dict[str, Any]:
         """Side-by-side light snapshot for compare intent."""
         from src.agent.safe_ticker import safe_ticker
 
         names: list[str] = []
+        # Models pass tickers as list OR "A,B" string; accept both.
+        if isinstance(tickers, str) and tickers.strip():
+            tickers_csv = f"{tickers_csv},{tickers}" if tickers_csv else tickers
+            tickers = None
         if isinstance(tickers, list):
             for x in tickers:
                 t = safe_ticker(str(x))

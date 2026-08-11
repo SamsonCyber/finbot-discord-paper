@@ -104,6 +104,49 @@ def chart_dir() -> Path:
     return d
 
 
+# Only these extensions may be vision-read (blocks secret text/json LFI).
+_CHART_IMAGE_SUFFIXES = frozenset({".png", ".jpg", ".jpeg", ".webp", ".gif"})
+
+
+def resolve_safe_chart_image(path: str | Path) -> Path:
+    """Resolve a chart image path only if it lives under chart_dir().
+
+    Prevents local-file read / secret exfil via describe_chart_image(path=…).
+    Symlink escape is blocked by resolve() + relative_to(chart_dir).
+    """
+    raw = str(path or "").strip()
+    if not raw:
+        raise ValueError("empty image path")
+    if "\x00" in raw:
+        raise ValueError("invalid image path")
+    root = chart_dir().resolve()
+    candidate = Path(raw)
+    # Absolute paths must still land under chart_dir after resolve.
+    try:
+        resolved = candidate.expanduser().resolve(strict=False)
+    except (OSError, RuntimeError) as e:
+        raise ValueError(f"invalid image path: {e}") from e
+    try:
+        resolved.relative_to(root)
+    except ValueError as e:
+        raise ValueError("image path outside agent_charts directory") from e
+    suf = resolved.suffix.lower()
+    if suf not in _CHART_IMAGE_SUFFIXES:
+        raise ValueError(f"not an allowed chart image type: {suf or '(none)'}")
+    if not resolved.is_file():
+        raise ValueError(f"image not found: {resolved.name}")
+    # Reject absurd sizes before vision base64 (DoS / bulk exfil).
+    try:
+        size = resolved.stat().st_size
+    except OSError as e:
+        raise ValueError(f"image unreadable: {e}") from e
+    if size <= 0:
+        raise ValueError("empty image file")
+    if size > 9_500_000:
+        raise ValueError(f"image too large ({size} bytes)")
+    return resolved
+
+
 def normalize_timeframe(tf: str | None) -> str:
     raw = (tf or "D").strip()
     lower = raw.lower()

@@ -13,10 +13,8 @@ Usage:
 """
 import os
 from datetime import datetime, timedelta
-from typing import Optional
 
 import requests
-
 
 FINNHUB_KEY = None
 
@@ -25,18 +23,39 @@ def _get_finnhub_key():
     global FINNHUB_KEY
     if FINNHUB_KEY:
         return FINNHUB_KEY
-    # Try secrets file first (finnhub_key.txt matches existing convention),
-    # then fallbacks, then env
-    for path in ['~/.secrets/finnhub_key.txt', '~/.secrets/finnhub_api_key.txt', '~/.secrets/finnhub.txt']:
+    # Prefer FINBOT_SECRETS_DIR (CT production), then ~/.secrets, then env.
+    candidates: list[str] = []
+    secrets_dir = (os.environ.get("FINBOT_SECRETS_DIR") or "").strip()
+    if secrets_dir:
+        candidates.extend(
+            [
+                os.path.join(secrets_dir, "finnhub_key.txt"),
+                os.path.join(secrets_dir, "finnhub_api_key.txt"),
+                os.path.join(secrets_dir, "finnhub.txt"),
+            ]
+        )
+    candidates.extend(
+        [
+            "~/.secrets/finnhub_key.txt",
+            "~/.secrets/finnhub_api_key.txt",
+            "~/.secrets/finnhub.txt",
+            "/opt/finbot/secrets/finnhub_key.txt",
+        ]
+    )
+    for path in candidates:
         expanded = os.path.expanduser(path)
         if os.path.exists(expanded):
-            FINNHUB_KEY = open(expanded).read().strip()
-            return FINNHUB_KEY
-    FINNHUB_KEY = os.environ.get('FINNHUB_API_KEY', '')
+            try:
+                FINNHUB_KEY = open(expanded, encoding="utf-8").read().strip()
+            except OSError:
+                continue
+            if FINNHUB_KEY:
+                return FINNHUB_KEY
+    FINNHUB_KEY = os.environ.get("FINNHUB_API_KEY", "") or os.environ.get("FINNHUB_KEY", "")
     return FINNHUB_KEY
 
 
-def get_earnings_date(ticker: str) -> Optional[dict]:
+def get_earnings_date(ticker: str) -> dict | None:
     """Get next earnings date for a ticker via Finnhub."""
     key = _get_finnhub_key()
     if not key:
@@ -90,49 +109,101 @@ def get_recent_news(ticker: str, limit: int = 3) -> list:
     return []
 
 
-def get_insider_trades(ticker: str, days: int = 30) -> Optional[dict]:
-    """Get recent insider purchases for a ticker via Finnhub."""
+def get_insider_trades(ticker: str, days: int = 365) -> dict | None:
+    """Get recent insider purchases/sales for a ticker via Finnhub.
+
+    Returns None only on missing key / HTTP failure. Empty windows return a
+    labeled empty dict (ok path with zero trades) so callers can soft-fail
+    honestly instead of inventing rows.
+    """
     key = _get_finnhub_key()
     if not key:
         return None
     try:
         now = datetime.now()
-        from_date = (now - timedelta(days=days)).strftime('%Y-%m-%d')
-        to_date = now.strftime('%Y-%m-%d')
-        url = f'https://finnhub.io/api/v1/stock/insider-transactions?symbol={ticker}&from={from_date}&to={to_date}&token={key}'
-        resp = requests.get(url, timeout=5)
-        data = resp.json()
-        transactions = data.get('data', [])
-
-        purchases = [t for t in transactions if t.get('transactionType') == 'P - Purchase']
-        sales = [t for t in transactions if t.get('transactionType') == 'S - Sale']
-
-        if not purchases and not sales:
+        from_date = (now - timedelta(days=max(1, int(days)))).strftime("%Y-%m-%d")
+        to_date = now.strftime("%Y-%m-%d")
+        url = (
+            "https://finnhub.io/api/v1/stock/insider-transactions"
+            f"?symbol={ticker}&from={from_date}&to={to_date}&token={key}"
+        )
+        resp = requests.get(url, timeout=12)
+        data = resp.json() if resp is not None else {}
+        if not isinstance(data, dict):
             return None
+        if data.get("error"):
+            return {
+                "ticker": ticker.upper().strip(),
+                "trades": [],
+                "insider_purchases": 0,
+                "insider_sales": 0,
+                "error": str(data.get("error")),
+                "source": "finnhub",
+                "live": False,
+            }
+        transactions = data.get("data") or []
+        if not isinstance(transactions, list):
+            transactions = []
+
+        def _code(t: dict) -> str:
+            # Finnhub free tier often uses transactionCode (P/S/A/G/M…);
+            # paid/legacy may use transactionType ("P - Purchase").
+            raw = t.get("transactionCode") or t.get("transactionType") or ""
+            return str(raw).strip().upper()
+
+        purchases = [t for t in transactions if _code(t).startswith("P")]
+        sales = [t for t in transactions if _code(t).startswith("S")]
+        # If codes are sparse, keep non-empty change rows as trades still.
+        material = purchases + sales
+        if not material and transactions:
+            material = [t for t in transactions if isinstance(t, dict)][:40]
 
         total_purchase_value = sum(
-            (t.get('share', 0) or 0) * (t.get('price', 0) or 0)
+            abs(t.get("change") or 0) * (t.get("transactionPrice") or t.get("price") or 0)
             for t in purchases
         )
         total_sale_value = sum(
-            (t.get('share', 0) or 0) * (t.get('price', 0) or 0)
+            abs(t.get("change") or 0) * (t.get("transactionPrice") or t.get("price") or 0)
             for t in sales
         )
 
+        # Slim trade rows for agent tools (cap 25)
+        trades = []
+        for t in material[:25]:
+            if not isinstance(t, dict):
+                continue
+            trades.append(
+                {
+                    "name": t.get("name"),
+                    "share": t.get("share"),
+                    "price": t.get("transactionPrice") if t.get("transactionPrice") is not None else t.get("price"),
+                    "transactionType": t.get("transactionType") or t.get("transactionCode"),
+                    "transactionCode": t.get("transactionCode"),
+                    "filingDate": t.get("filingDate") or t.get("transactionDate"),
+                    "change": t.get("change"),
+                }
+            )
+
         return {
-            'insider_purchases': len(purchases),
-            'insider_sales': len(sales),
-            'insider_net': len(purchases) - len(sales),
-            'insider_purchase_value': round(total_purchase_value, 0),
-            'insider_sale_value': round(total_sale_value, 0),
-            'insider_bullish': len(purchases) > len(sales) and total_purchase_value > 10000,
-            'insider_names': list(set(t.get('name', '') for t in purchases[:5])),
+            "ticker": ticker.upper().strip(),
+            "trades": trades,
+            "insider_purchases": len(purchases),
+            "insider_sales": len(sales),
+            "insider_net": len(purchases) - len(sales),
+            "insider_purchase_value": round(total_purchase_value, 0),
+            "insider_sale_value": round(total_sale_value, 0),
+            "insider_bullish": len(purchases) > len(sales) and total_purchase_value > 10000,
+            "insider_names": list({t.get("name", "") for t in purchases[:5] if t.get("name")}),
+            "window_days": int(days),
+            "source": "finnhub",
+            "live": True,
+            "count": len(trades),
         }
     except Exception:
         return None
 
 
-def get_short_interest(ticker: str) -> Optional[dict]:
+def get_short_interest(ticker: str) -> dict | None:
     """Get short interest data via Finnhub."""
     key = _get_finnhub_key()
     if not key:
