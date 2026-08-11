@@ -23,3 +23,11 @@ data/
 *.key
 **/auth_secret.key
 **/*_audit.jsonl
+
+# portfolio quality bar
+.env
+
+# portfolio bar hygiene
+secrets/
+.env.*
+
