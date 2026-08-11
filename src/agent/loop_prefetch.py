@@ -27,6 +27,19 @@ from src.agent.turn_state import TurnState
 log = logging.getLogger("equity_research.agent")
 
 
+def _fmt_slim_filings(filings: list[Any]) -> list[str]:
+    """Build the compact bullet list of recent filings for a SEC prefetch rail."""
+    slim: list[str] = []
+    for f in filings[:4]:
+        if not isinstance(f, dict):
+            continue
+        slim.append(
+            f"{f.get('form')} {f.get('filed') or ''} "
+            f"{(f.get('summary') or f.get('description') or '')[:50]}".strip()
+        )
+    return slim
+
+
 class PrefetchRunner:
     """Bound to one TurnState; methods are independent and may run in parallel."""
 
@@ -414,6 +427,63 @@ class PrefetchRunner:
                 e,
             )
 
+    def prefetch_scan_run(self) -> None:
+        """Force run_scan / run_crypto_scan on normal SCAN turns (not catalog meta).
+
+        Market screens execute in the turn, not only when the model remembers to
+        call a tool. Mirrors the chart/macro prefetch pattern. Equity vs crypto
+        is inferred from the request; the grounded result block stops the model
+        hallucinating scan hits.
+        """
+        if self.st.intent.kind != SCAN:
+            return
+        if self.st.intent.path == "scan_meta" or is_scan_meta_text(self.st.text):
+            return
+        try:
+            from src.agent.scan_request import (
+                format_scan_prefetch_block,
+                infer_scan_request,
+            )
+
+            req = infer_scan_request(self.st.text)
+            mode = req.get("mode") or "equity"
+            preset = str(req.get("preset") or "volume_surge")
+            lim = int(req.get("limit") or 12)
+            if mode == "crypto":
+                tool_name = "run_crypto_scan"
+                args: dict[str, Any] = {"limit": lim}
+            else:
+                tool_name = "run_scan"
+                args = {"preset": preset, "limit": lim}
+            res = self.st.agent.tools.call(
+                tool_name, args, is_owner=self.st.is_owner
+            )
+            self.st.used_tools.append(
+                {
+                    "name": tool_name,
+                    "arguments": args,
+                    "prefetched": True,
+                }
+            )
+            val = res.get("value") if isinstance(res.get("value"), dict) else res
+            if not isinstance(val, dict):
+                val = {"ok": False, "results": [], "error": "empty scan payload"}
+            ground = format_scan_prefetch_block(
+                mode=str(mode),
+                preset=preset,
+                tool_name=tool_name,
+                payload=val,
+                limit=lim,
+            )
+            self.st.messages.append({"role": "user", "content": ground})
+        except Exception as e:
+            log.warning(
+                "scan run prefetch failed user=%s: %s: %s",
+                self.st.user_id,
+                type(e).__name__,
+                e,
+            )
+
     def prefetch_ticker_lookup(self) -> None:
         """Search symbols before the model invents identity / no-data claims.
 
@@ -722,14 +792,7 @@ class PrefetchRunner:
                 val = res.get("value") if isinstance(res.get("value"), dict) else {}
                 filings = (val or {}).get("filings") or []
                 if filings:
-                    slim = []
-                    for f in filings[:4]:
-                        if not isinstance(f, dict):
-                            continue
-                        slim.append(
-                            f"{f.get('form')} {f.get('filed') or ''} "
-                            f"{(f.get('summary') or f.get('description') or '')[:50]}".strip()
-                        )
+                    slim = _fmt_slim_filings(filings)
                     self.st.messages.append(
                         {
                             "role": "user",
@@ -742,108 +805,7 @@ class PrefetchRunner:
                     )
                     # Pull latest 8-K body (Item-focused) so answers do not invent
                     # "SEC body: 0 of N audited, all [PROBABLE]" scorecards.
-                    if allow is None or "get_sec_filing_body" in allow:
-                        try:
-                            from src.agent.news_rail import format_sec_body_prefetch_block
-
-                            body_res = self.st.agent.tools.call(
-                                "get_sec_filing_body",
-                                {
-                                    "ticker": t,
-                                    "form": "8-K",
-                                    "max_chars": 10000,
-                                    "focus": "2.02",
-                                },
-                                is_owner=self.st.is_owner,
-                            )
-                            self.st.used_tools.append(
-                                {
-                                    "name": "get_sec_filing_body",
-                                    "arguments": {
-                                        "ticker": t,
-                                        "form": "8-K",
-                                        "focus": "2.02",
-                                    },
-                                    "prefetched": True,
-                                    "purpose": "sec_body",
-                                }
-                            )
-                            self.st.harvest_sec("get_sec_filing_body", body_res)
-                            bval = (
-                                body_res.get("value")
-                                if isinstance(body_res.get("value"), dict)
-                                else body_res
-                            )
-                            if not isinstance(bval, dict):
-                                bval = {}
-                            # Match listing metadata for the body URL
-                            form_s, filed_s, url_s, sum_s = "8-K", "?", "", ""
-                            bu = str(bval.get("url") or "")
-                            for f in filings:
-                                if not isinstance(f, dict):
-                                    continue
-                                if bu and str(f.get("url") or "") == bu:
-                                    form_s = str(f.get("form") or form_s)
-                                    filed_s = str(f.get("filed") or filed_s)
-                                    url_s = str(f.get("url") or "")
-                                    sum_s = str(
-                                        f.get("summary") or f.get("description") or ""
-                                    )
-                                    break
-                            if not url_s and isinstance(filings[0], dict):
-                                form_s = str(filings[0].get("form") or form_s)
-                                filed_s = str(filings[0].get("filed") or filed_s)
-                                url_s = str(filings[0].get("url") or bu)
-                                sum_s = str(
-                                    filings[0].get("summary")
-                                    or filings[0].get("description")
-                                    or ""
-                                )
-                            block = format_sec_body_prefetch_block(
-                                str(t),
-                                form=form_s,
-                                filed=filed_s,
-                                url=url_s or bu,
-                                body=bval if bval.get("ok") is not False else {
-                                    **bval,
-                                    "ok": False,
-                                    "error": body_res.get("error")
-                                    or bval.get("error")
-                                    or "fetch failed",
-                                },
-                                summary=sum_s,
-                            )
-                            # If tool error wrapper without ok flag
-                            if body_res.get("error") and not bval.get("text"):
-                                block = format_sec_body_prefetch_block(
-                                    str(t),
-                                    form=form_s,
-                                    filed=filed_s,
-                                    url=url_s or bu,
-                                    body={
-                                        "ok": False,
-                                        "error": str(body_res.get("error")),
-                                    },
-                                    summary=sum_s,
-                                )
-                            self.st.messages.append(
-                                {"role": "user", "content": block}
-                            )
-                            log.info(
-                                "sec body prefetch user=%s ticker=%s chars=%s items=%s",
-                                self.st.user_id,
-                                t,
-                                bval.get("chars"),
-                                bval.get("items_in_excerpt") or bval.get("items"),
-                            )
-                        except Exception as be:
-                            log.warning(
-                                "sec body prefetch failed user=%s ticker=%s: %s: %s",
-                                self.st.user_id,
-                                t,
-                                type(be).__name__,
-                                be,
-                            )
+                    self._prefetch_sec_body(t, filings, allow)
             except Exception as e:
                 log.warning(
                     "sec prefetch failed user=%s ticker=%s: %s: %s",
@@ -853,6 +815,118 @@ class PrefetchRunner:
                     e,
                 )
         self.st.maybe_nudge_sec_cites()
+
+    def _prefetch_sec_body(
+        self, ticker: str, filings: list[Any], allow: list[str] | None
+    ) -> None:
+        """Pull the latest 8-K body (Item-focused) and append the SEC body rail.
+
+        Extracted from prefetch_sec_for_ticker so the per-ticker loop stays
+        readable. Guarded by the same allowlist check and per-fetch try/except.
+        """
+        if allow is not None and "get_sec_filing_body" not in allow:
+            return
+        try:
+            from src.agent.news_rail import format_sec_body_prefetch_block
+
+            body_res = self.st.agent.tools.call(
+                "get_sec_filing_body",
+                {
+                    "ticker": ticker,
+                    "form": "8-K",
+                    "max_chars": 10000,
+                    "focus": "2.02",
+                },
+                is_owner=self.st.is_owner,
+            )
+            self.st.used_tools.append(
+                {
+                    "name": "get_sec_filing_body",
+                    "arguments": {
+                        "ticker": ticker,
+                        "form": "8-K",
+                        "focus": "2.02",
+                    },
+                    "prefetched": True,
+                    "purpose": "sec_body",
+                }
+            )
+            self.st.harvest_sec("get_sec_filing_body", body_res)
+            bval = (
+                body_res.get("value")
+                if isinstance(body_res.get("value"), dict)
+                else body_res
+            )
+            if not isinstance(bval, dict):
+                bval = {}
+            # Match listing metadata for the body URL
+            form_s, filed_s, url_s, sum_s = "8-K", "?", "", ""
+            bu = str(bval.get("url") or "")
+            for f in filings:
+                if not isinstance(f, dict):
+                    continue
+                if bu and str(f.get("url") or "") == bu:
+                    form_s = str(f.get("form") or form_s)
+                    filed_s = str(f.get("filed") or filed_s)
+                    url_s = str(f.get("url") or "")
+                    sum_s = str(
+                        f.get("summary") or f.get("description") or ""
+                    )
+                    break
+            if not url_s and isinstance(filings[0], dict):
+                form_s = str(filings[0].get("form") or form_s)
+                filed_s = str(filings[0].get("filed") or filed_s)
+                url_s = str(filings[0].get("url") or bu)
+                sum_s = str(
+                    filings[0].get("summary")
+                    or filings[0].get("description")
+                    or ""
+                )
+            block = format_sec_body_prefetch_block(
+                str(ticker),
+                form=form_s,
+                filed=filed_s,
+                url=url_s or bu,
+                body=bval if bval.get("ok") is not False else {
+                    **bval,
+                    "ok": False,
+                    "error": body_res.get("error")
+                    or bval.get("error")
+                    or "fetch failed",
+                },
+                summary=sum_s,
+            )
+            # If tool error wrapper without ok flag
+            if body_res.get("error") and not bval.get("text"):
+                block = format_sec_body_prefetch_block(
+                    str(ticker),
+                    form=form_s,
+                    filed=filed_s,
+                    url=url_s or bu,
+                    body={
+                        "ok": False,
+                        "error": str(body_res.get("error")),
+                    },
+                    summary=sum_s,
+                )
+            self.st.messages.append(
+                {"role": "user", "content": block}
+            )
+            log.info(
+                "sec body prefetch user=%s ticker=%s chars=%s items=%s",
+                self.st.user_id,
+                ticker,
+                bval.get("chars"),
+                bval.get("items_in_excerpt") or bval.get("items"),
+            )
+        except Exception as be:
+            log.warning(
+                "sec body prefetch failed user=%s ticker=%s: %s: %s",
+                self.st.user_id,
+                ticker,
+                type(be).__name__,
+                be,
+            )
 
     def prefetch_news_for_ticker(self) -> None:
         """Pull headlines for research intents so the model cannot claim empty news without trying.
@@ -1138,6 +1212,7 @@ class PrefetchRunner:
             ("chart", self.prefetch_chart),
             ("heatmap", self.prefetch_heatmap),
             ("scan_meta", self.prefetch_scan_meta),
+            ("scan_run", self.prefetch_scan_run),
             ("macro", self.prefetch_macro_rates),
             ("ticker_lookup", self.prefetch_ticker_lookup),
             ("sec", self.prefetch_sec_for_ticker),
