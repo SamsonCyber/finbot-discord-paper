@@ -13,34 +13,15 @@ cluster.
 
 from __future__ import annotations
 
-import asyncio
 import logging
 from itertools import combinations
 from typing import Any
 
 import numpy as np
-from scipy.cluster.hierarchy import linkage, fcluster, leaves_list
+from scipy.cluster.hierarchy import fcluster, leaves_list, linkage
 from scipy.spatial.distance import squareform
 
 log = logging.getLogger("raven.correlation-engine")
-
-
-# ── Data fetching ───────────────────────────────────────────────────────
-
-def _fetch_closes_with_dates(symbol: str, period: str) -> tuple[str, list[float], list[str]]:
-    """Blocking yfinance call."""
-    try:
-        import yfinance as yf
-        tk = yf.Ticker(symbol)
-        hist = tk.history(period=period)
-        if hist.empty:
-            return symbol, [], []
-        close = hist["Close"].dropna()
-        dates = [d.strftime("%Y-%m-%d") for d in close.index]
-        return symbol, close.tolist(), dates
-    except Exception as e:
-        log.warning("Failed to fetch %s: %s", symbol, e)
-        return symbol, [], []
 
 
 # ── Core computation ────────────────────────────────────────────────────
@@ -282,43 +263,34 @@ def _compute_pairwise_rolling(
 
 # ── Main entry point ────────────────────────────────────────────────────
 
-async def compute_correlation_matrix(
-    symbols: list[str],
+def compute_correlation_matrix_from_prices(
+    price_data: dict[str, tuple[list[float], list[str]]],
     period: str = "6mo",
     ewm_span: int = 60,
     rolling_window: int = 20,
     max_uncorrelated: int = 6,
 ) -> dict[str, Any]:
-    """Full correlation analysis: EWM matrix, dendrogram, regime, picks.
+    """Pure: compute a regime-aware correlation analysis from price data.
+
+    Data contract (I/O lives in an adapter, not here):
+        {SYMBOL: (closes: list[float], dates: list[str])}
 
     Parameters
     ----------
-    symbols : list of tickers (2-20)
-    period : yfinance period ("3mo", "6mo", "1y", "2y")
+    price_data : symbol -> (close series, date strings). Dates must be
+        same-frequency aligned across symbols (>=20 closes per symbol).
+    period : label recorded in the result (for provenance).
     ewm_span : half-life for exponential weighting (days)
     rolling_window : window for rolling correlation series
     max_uncorrelated : max assets to pick for uncorrelated subset
     """
-    symbols = [s.upper() for s in symbols]
+    symbols = [s.upper() for s in price_data]
     if len(symbols) < 2:
         raise ValueError("Need at least 2 symbols")
     if len(symbols) > 20:
         raise ValueError("Max 20 symbols")
 
-    # Fetch all in parallel
-    tasks = [asyncio.to_thread(_fetch_closes_with_dates, sym, period)
-             for sym in symbols]
-    results = await asyncio.gather(*tasks, return_exceptions=True)
-
-    price_data: dict[str, tuple[list[float], list[str]]] = {}
-    for res in results:
-        if isinstance(res, Exception):
-            continue
-        sym, closes, dates = res
-        if closes and len(closes) >= 20:
-            price_data[sym] = (closes, dates)
-
-    valid_symbols = [s for s in symbols if s in price_data]
+    valid_symbols = [s for s in symbols if price_data[s][0] and len(price_data[s][0]) >= 20]
     if len(valid_symbols) < 2:
         raise ValueError(f"Only {len(valid_symbols)} symbol(s) returned data")
 
@@ -329,7 +301,6 @@ async def compute_correlation_matrix(
 
     aligned_prices = np.array([price_data[s][0][-min_len:] for s in valid_symbols])
     dates = price_data[valid_symbols[0]][1][-min_len:]
-
     # Daily returns
     returns = np.diff(aligned_prices, axis=1) / aligned_prices[:, :-1]
     ret_dates = dates[1:]
