@@ -10,7 +10,6 @@ import json
 import re
 from dataclasses import dataclass, field
 from typing import Any
-from urllib.parse import urlparse
 
 from src.agent.egress import EgressVerdict, validate_url
 from src.agent.tool_validate import validate_tool_args

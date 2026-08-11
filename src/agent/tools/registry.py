@@ -62,21 +62,22 @@ class ToolRegistry(
         )
 
     def openai_tools(self, *, is_owner: bool = False) -> list[dict[str, Any]]:
-        """Schema list filtered by tier. Default friend (fail closed). Z never listed."""
-        from src.agent.tiers import is_allowed as _tier_allowed
+        """Schema list filtered by tier + surface. Default friend (fail closed). Z never listed."""
+        from src.agent.tiers import is_model_surface
 
         out: list[dict[str, Any]] = []
         for schema in self._schemas:
             name = (schema.get("function") or {}).get("name") or ""
-            if name and _tier_allowed(name, is_owner):
+            if name and is_model_surface(name, is_owner):
                 out.append(schema)
         return out
 
     def names(self, *, is_owner: bool = False) -> list[str]:
-        from src.agent.tiers import is_allowed as _tier_allowed
+        """Model-facing tool names (tier + SURFACE_HIDDEN). Handlers may still call aliases."""
+        from src.agent.tiers import is_model_surface
 
         names = sorted(self._handlers.keys())
-        return [n for n in names if _tier_allowed(n, is_owner)]
+        return [n for n in names if is_model_surface(n, is_owner)]
 
     def call(
         self,
@@ -199,6 +200,41 @@ class ToolRegistry(
             obj({}),
             self._get_fed_odds,
         )
+        if hasattr(self, "_position_size"):
+            self._add(
+                "position_size",
+                "Shares and dollar 1R from entry + invalidation (or levels) and risk % of equity.",
+                obj(
+                    {
+                        "entry": {"type": "number"},
+                        "invalidation": {"type": "number"},
+                        "risk_pct": {"type": "number"},
+                        "account_equity": {"type": "number"},
+                        "side": T,
+                        "ticker": T,
+                        "use_levels": {"type": "boolean"},
+                        "timeframe": T,
+                    }
+                ),
+                self._position_size,
+            )
+        if hasattr(self, "_elliott_wave"):
+            self._add(
+                "elliott_wave",
+                "Optional Elliott impulse count (flag-gated, low-confidence only).",
+                obj(
+                    {
+                        "ticker": T,
+                        "enable": {"type": "boolean"},
+                        "closes": {
+                            "type": "array",
+                            "items": {"type": "number"},
+                        },
+                        "period": T,
+                    }
+                ),
+                self._elliott_wave,
+            )
         self._add(
             "get_analyst_ratings",
             "Analyst consensus / targets.",
@@ -240,6 +276,25 @@ class ToolRegistry(
             ),
             self._run_custom_scan,
         )
+        if hasattr(self, "_discover_scan_fields"):
+            self._add(
+                "discover_scan_fields",
+                "Search screener field ids (rsi, volume, macd, …) before custom scans.",
+                obj({"query": T, "asset": T, "limit": {"type": "integer"}}, ["query"]),
+                self._discover_scan_fields,
+            )
+        if hasattr(self, "_run_crypto_scan"):
+            self._add(
+                "run_crypto_scan",
+                "Crypto movers screen (optional tvscreener).",
+                obj(
+                    {
+                        "limit": {"type": "integer"},
+                        "min_change_pct": {"type": "number"},
+                    }
+                ),
+                self._run_crypto_scan,
+            )
         self._add(
             "get_insider_trades",
             "Insider / Form 4 style trades.",
@@ -436,15 +491,29 @@ class ToolRegistry(
         if hasattr(self, "_web_search"):
             self._add(
                 "web_search",
-                "Web/news search query.",
-                obj({"query": T, "limit": {"type": "integer"}}, ["query"]),
+                "Web/news search. Pass free-text query and/or ticker (+ optional angle).",
+                obj(
+                    {
+                        "query": T,
+                        "ticker": T,
+                        "angle": T,
+                        "limit": {"type": "integer"},
+                    }
+                ),
                 self._web_search,
             )
         if hasattr(self, "_x_search"):
             self._add(
                 "x_search",
-                "X/Twitter search (read-only).",
-                obj({"query": T, "limit": {"type": "integer"}, "mode": T}, ["query"]),
+                "X/Twitter search (read-only). Pass free-text query and/or ticker (cashtag).",
+                obj(
+                    {
+                        "query": T,
+                        "ticker": T,
+                        "limit": {"type": "integer"},
+                        "mode": T,
+                    }
+                ),
                 self._x_search,
             )
         if hasattr(self, "_x_search_ticker"):
@@ -461,29 +530,44 @@ class ToolRegistry(
                 obj({"handle": T}, ["handle"]),
                 self._x_user_lookup,
             )
-        # Canonical chart skill (factory REQUIRED_SKILL_TOOLS + older prompts).
-        # Same pipeline as chart_tv; kept as its own name so skill surface stays stable.
+        # Canonical chart skill. chart_tv / chart_quick stay registered as
+        # SURFACE_HIDDEN aliases (callable, not listed on model surface).
         if hasattr(self, "_chart"):
             self._add(
                 "chart",
                 "Pull a live chart PNG (TradingView preferred, matplotlib backup). "
-                "Prefer this or chart_tv for any chart request.",
+                "Use this for any chart request.",
                 obj({"ticker": T, "timeframe": T}, ["ticker"]),
                 self._chart,
             )
         if hasattr(self, "_chart_tv"):
             self._add(
                 "chart_tv",
-                "Primary chart: live TradingView capture. Falls back to matplotlib if TV host is down.",
+                "Alias of chart (hidden from model surface). Prefer chart.",
                 obj({"ticker": T, "timeframe": T}, ["ticker"]),
                 self._chart_tv,
             )
         if hasattr(self, "_chart_quick"):
             self._add(
                 "chart_quick",
-                "Backup only: local matplotlib chart (no TV). Prefer chart_tv first.",
+                "Deprecated local-only alias of chart (hidden). Prefer chart.",
                 obj({"ticker": T, "timeframe": T}, ["ticker"]),
                 self._chart_quick,
+            )
+        if hasattr(self, "_describe_chart_image"):
+            self._add(
+                "describe_chart_image",
+                "MiniMax M3 vision on a chart image path (or last chart for ticker). "
+                "Use when you need a fresh visual read without re-capturing TV.",
+                obj(
+                    {
+                        "path": T,
+                        "ticker": T,
+                        "timeframe": T,
+                        "prompt": T,
+                    }
+                ),
+                self._describe_chart_image,
             )
         if hasattr(self, "_tv_levels"):
             self._add(

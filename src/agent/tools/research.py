@@ -6,8 +6,9 @@ import logging
 import os
 import threading
 import time
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor, as_completed
-from typing import Any, Callable
+from typing import Any
 
 from .common import _err, _now_iso, _wrap
 
@@ -202,11 +203,17 @@ class ResearchToolsMixin:
         url: str = "",
         form: str = "8-K",
         max_chars: int = 12000,
+        focus: str = "",
     ) -> dict[str, Any]:
-        """EDGAR document body (plain text excerpt)."""
+        """EDGAR document body (plain text Item-focused excerpt)."""
         from src.agent.edgar_body import fetch_filing_body, pick_filing_url
 
         raw_url = (url or "").strip()
+        form_u = (form or "8-K").strip()
+        focus_s = (focus or "").strip() or None
+        # Earnings 8-Ks: bias excerpt toward Item 2.02
+        if not focus_s and form_u.upper().startswith("8-K"):
+            focus_s = "2.02"
         if not raw_url:
             t = self._tk(ticker) if ticker else ""
             if not t:
@@ -215,12 +222,12 @@ class ResearchToolsMixin:
                     "as_of": _now_iso(),
                     "error": "provide url or ticker",
                 }
-            listing = self._get_sec_filings(t, limit=15, form_types=form or "")
+            listing = self._get_sec_filings(t, limit=15, form_types=form_u or "")
             if listing.get("error"):
                 return listing
             val = listing.get("value") or {}
             filings = val.get("filings") or []
-            raw_url = pick_filing_url(filings, form_prefix=(form or "8-K")) or ""
+            raw_url = pick_filing_url(filings, form_prefix=(form_u or "8-K")) or ""
             if not raw_url and filings:
                 raw_url = (filings[0].get("url") or "") if isinstance(filings[0], dict) else ""
             if not raw_url:
@@ -230,7 +237,7 @@ class ResearchToolsMixin:
                     {"ticker": t, "filings": filings, "note": "no filing url to fetch"},
                 )
 
-        body = fetch_filing_body(raw_url, max_chars=max_chars)
+        body = fetch_filing_body(raw_url, max_chars=max_chars, focus=focus_s)
         if not body.get("ok"):
             return {
                 "tool": "get_sec_filing_body",
@@ -446,29 +453,69 @@ class ResearchToolsMixin:
                 return "sec_filings", {"error": str(e)}, None
 
         def _x() -> tuple[str, Any, str | None]:
+            """X is the catalyst long pole (SuperGrok). Cap wait so other parts win wall."""
+            import os
+            from concurrent.futures import ThreadPoolExecutor as _Pool
+            from concurrent.futures import TimeoutError as FuturesTimeout
+
             try:
-                from src.agent.tool_cache import cached_invoke
+                x_timeout = float(os.environ.get("FINBOT_CATALYST_X_TIMEOUT", "5") or 5)
+            except (TypeError, ValueError):
+                x_timeout = 5.0
+            x_timeout = max(1.0, min(x_timeout, 30.0))
 
-                def _x_live() -> dict[str, Any]:
-                    return self._x_search_ticker(t, limit=5)
+            def _x_inner() -> tuple[str, Any, str | None]:
+                try:
+                    from src.agent.tool_cache import cached_invoke
 
-                xout = cached_invoke(
-                    _x_live,
-                    "x_search_ticker",
-                    {"ticker": t, "limit": 5},
-                )
-                val = xout.get("value") if isinstance(xout, dict) else xout
-                if isinstance(val, dict) and val.get("ok"):
-                    return "x_posts", val, "x_search_ticker"
-                if isinstance(val, dict) and val.get("error"):
-                    return (
-                        "x_posts",
-                        {"ok": False, "error": val.get("error"), "posts": []},
-                        None,
+                    def _x_live() -> dict[str, Any]:
+                        return self._x_search(ticker=t, limit=3)
+
+                    xout = cached_invoke(
+                        _x_live,
+                        "x_search",
+                        {"ticker": t, "limit": 3},
                     )
-                return "x_posts", val, None
+                    val = xout.get("value") if isinstance(xout, dict) else xout
+                    if isinstance(val, dict) and val.get("ok"):
+                        return "x_posts", val, "x_search"
+                    if isinstance(val, dict) and val.get("error"):
+                        return (
+                            "x_posts",
+                            {"ok": False, "error": val.get("error"), "posts": []},
+                            None,
+                        )
+                    return "x_posts", val, None
+                except Exception as e:
+                    return "x_posts", {"ok": False, "error": str(e), "posts": []}, None
+
+            # Do NOT use `with ThreadPoolExecutor` here: on timeout the context
+            # manager shutdown(wait=True) would block until SuperGrok finishes.
+            xp = _Pool(max_workers=1, thread_name_prefix="era-cat-x")
+            try:
+                fut = xp.submit(_x_inner)
+                return fut.result(timeout=x_timeout)
+            except FuturesTimeout:
+                return (
+                    "x_posts",
+                    {
+                        "ok": False,
+                        "error": f"x_timeout_{x_timeout:.0f}s",
+                        "posts": [],
+                        "note": "catalyst continues without X; call x_search separately if needed",
+                    },
+                    None,
+                )
             except Exception as e:
                 return "x_posts", {"ok": False, "error": str(e), "posts": []}, None
+            finally:
+                try:
+                    xp.shutdown(wait=False, cancel_futures=True)
+                except TypeError:
+                    # py<3.9 cancel_futures missing
+                    xp.shutdown(wait=False)
+                except Exception:
+                    pass
 
         jobs = [_price, _news, _web, _si, _opt, _sec, _x]
         part_order = [

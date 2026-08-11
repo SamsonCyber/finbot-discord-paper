@@ -16,29 +16,44 @@ import json
 import time
 from datetime import datetime, timedelta
 from pathlib import Path
-from typing import Optional
 
 import discord
-
-from .config import (
-    TIER_MIN_SEVERITY, QUANT_ALERT_CONFIG, REALTIME_SCANNER_CONFIG,
-)
-from .utils import (
-    get_user_tier, is_news_duplicate, log_sentiment,
-    summarize_news, load_price_alerts, save_price_alerts,
-)
-from .formatters import (
-    format_quant_alert, format_simple_alert, format_volume_alert,
-    format_news_embed, format_filing_embed, format_congress_trade,
-    format_earnings, format_economic_event, format_options_unusual,
-    format_institutional, format_insider_trade, format_price_alert,
-    format_portfolio_milestone, format_feedback_embed,
-    format_bugfix_result_embed, format_signal_prediction, format_signal_briefing,
-    format_pead_signal, format_realtime_alert,
-)
-
 from src.feeds.quant_engine import QuantAlert
 
+from .config import (
+    QUANT_ALERT_CONFIG,
+    REALTIME_SCANNER_CONFIG,
+    TIER_MIN_SEVERITY,
+)
+from .formatters import (
+    format_bugfix_result_embed,
+    format_congress_trade,
+    format_earnings,
+    format_economic_event,
+    format_feedback_embed,
+    format_filing_embed,
+    format_insider_trade,
+    format_institutional,
+    format_news_embed,
+    format_options_unusual,
+    format_pead_signal,
+    format_portfolio_milestone,
+    format_price_alert,
+    format_quant_alert,
+    format_realtime_alert,
+    format_signal_briefing,
+    format_signal_prediction,
+    format_simple_alert,
+    format_volume_alert,
+)
+from .utils import (
+    get_user_tier,
+    is_news_duplicate,
+    load_price_alerts,
+    log_sentiment,
+    save_price_alerts,
+    summarize_news,
+)
 
 # ── Dedup persistence helpers ────────────────────────────────────────
 # Daily loops keep a small JSON state file under data/ so repeats survive bot
@@ -80,13 +95,13 @@ def _parse_iso(ts: str):
 # ── Shared State (set by bot.py on_ready) ─────────────────────────────
 # These are set externally so feeds.py doesn't import the bot directly.
 
-alert_channel: Optional[discord.TextChannel] = None
-news_channel: Optional[discord.TextChannel] = None
-rumor_channel: Optional[discord.TextChannel] = None
-feedback_channel: Optional[discord.TextChannel] = None
-scanner_channel: Optional[discord.TextChannel] = None
-research_channel: Optional[discord.TextChannel] = None
-test_channel: Optional[discord.TextChannel] = None   # test_mode channel sink (no pings)
+alert_channel: discord.TextChannel | None = None
+news_channel: discord.TextChannel | None = None
+rumor_channel: discord.TextChannel | None = None
+feedback_channel: discord.TextChannel | None = None
+scanner_channel: discord.TextChannel | None = None
+research_channel: discord.TextChannel | None = None
+test_channel: discord.TextChannel | None = None   # test_mode channel sink (no pings)
 dm_target = None                                     # discord.User to DM in test_mode (no pings)
 subscriptions: dict[str, list[int]] = {}
 user_prefs: dict[str, dict] = {}
@@ -155,6 +170,7 @@ async def deliver_realtime_alert(alert: dict):
     if route == "high":
         try:
             import io
+
             from src.analysis.chart_service import fetch_chart
             res = await fetch_chart(alert["symbol"], "5")
             if res.ok:
@@ -268,6 +284,7 @@ async def deliver_alert(alert):
     if isinstance(alert, QuantAlert) and alert.alert_type == "VOLUME_SPIKE":
         try:
             import io
+
             from src.analysis.chart_service import fetch_chart
             chart_result = await fetch_chart(symbol, "5")
             if chart_result.ok:
@@ -535,8 +552,9 @@ async def check_portfolio_milestones(bot):
     _last_portfolio_check = now
 
     try:
-        from src.portfolio.tracker import PortfolioTracker
         import asyncio
+
+        from src.portfolio.tracker import PortfolioTracker
         pt = PortfolioTracker()
 
         # Get all users with positions

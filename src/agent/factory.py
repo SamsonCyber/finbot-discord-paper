@@ -15,15 +15,13 @@ log = logging.getLogger("equity_research.agent.factory")
 
 # Skills the agentic surface must expose (gateway + tools)
 REQUIRED_SKILL_TOOLS = (
-    "dossier_deep",
+    "dossier_deep",  # owner pack; must remain registered
     "deep_research",
     "catalyst_pack",
     "chart",
-    "chart_tv",
     "explain_ta",
     "tv_levels",
     "x_search",
-    "x_search_ticker",
     "web_search",
     "web_fetch",
     "get_sec_filings",

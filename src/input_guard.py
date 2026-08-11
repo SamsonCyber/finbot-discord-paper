@@ -17,8 +17,6 @@ OWASP LLM Top 10 coverage:
 """
 
 import re
-from typing import Tuple
-
 
 # Maximum input lengths
 MAX_SCENARIO_LENGTH = 500
@@ -159,7 +157,7 @@ MARKET_KEYWORDS = [
 
 
 def sanitize_input(text: str, context: str = "general",
-                   max_length: int = None) -> Tuple[str, bool, str]:
+                   max_length: int = None) -> tuple[str, bool, str]:
     """
     Sanitize user input for LLM consumption.
 

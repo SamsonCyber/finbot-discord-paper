@@ -13,12 +13,22 @@ from datetime import datetime
 import discord
 
 from .config import (
-    BOT_FOOTER, BRAND_COLOR, SUCCESS_COLOR, WARNING_COLOR, DANGER_COLOR, MUTED_COLOR,
-    LEVEL_CONFIG, QUANT_ALERT_CONFIG, SEVERITY_COLORS, DIRECTION_EMOJI,
-    SENTIMENT_CONFIG, IMPACT_EMOJI, FILING_COLORS, FILING_EMOJI,
+    BOT_FOOTER,
+    BRAND_COLOR,
+    DANGER_COLOR,
+    DIRECTION_EMOJI,
+    FILING_COLORS,
+    FILING_EMOJI,
+    IMPACT_EMOJI,
+    LEVEL_CONFIG,
+    MUTED_COLOR,
+    QUANT_ALERT_CONFIG,
+    SENTIMENT_CONFIG,
+    SEVERITY_COLORS,
+    SUCCESS_COLOR,
+    WARNING_COLOR,
 )
 from .utils import bar
-
 
 # ── Real-Time Scanner ─────────────────────────────────────────────────
 
@@ -1062,9 +1072,9 @@ def format_weekly_scoreboard(stats: dict) -> discord.Embed:
     best = stats.get('best_calls', [])
     worst = stats.get('worst_calls', [])
     if best:
-        lines.append(f"\nBest: " + ", ".join(f"{c['symbol']} {c['ret']:+.1%}" for c in best[:3]))
+        lines.append("\nBest: " + ", ".join(f"{c['symbol']} {c['ret']:+.1%}" for c in best[:3]))
     if worst:
-        lines.append(f"Worst: " + ", ".join(f"{c['symbol']} {c['ret']:+.1%}" for c in worst[:3]))
+        lines.append("Worst: " + ", ".join(f"{c['symbol']} {c['ret']:+.1%}" for c in worst[:3]))
 
     # SPY comparison
     spy_ret = stats.get('spy_return')
@@ -1146,7 +1156,7 @@ def format_insider_trade(trade: dict) -> discord.Embed:
     e.set_author(name=f"{icon}  Insider Trade  \u2022  ${sym}")
 
     if alert_type == "CLUSTER_BUY":
-        e.title = f"Cluster Buying Detected"
+        e.title = "Cluster Buying Detected"
         e.description = (
             f"**3+ insiders** bought **${sym}** within the past 7 days. "
             f"Cluster buying by officers and directors is one of the strongest "

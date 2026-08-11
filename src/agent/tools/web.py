@@ -263,6 +263,7 @@ class WebToolsMixin:
     def _web_search_ticker(
         self, ticker: str, angle: str = "news", limit: int = 8
     ) -> dict[str, Any]:
+        """Hidden alias: builds ticker query then web search. Prefer web_search(ticker=)."""
         t = self._tk(ticker)
         angles = {
             "earnings": f"{t} stock earnings",
@@ -275,10 +276,34 @@ class WebToolsMixin:
             "news": f"{t} stock news",
         }
         q = angles.get((angle or "news").lower(), f"{t} stock {angle}")
-        return self._web_news_search(q, limit=int(limit))
+        out = self._web_news_search(q, limit=int(limit))
+        if isinstance(out, dict) and out.get("tool") == "web_news_search":
+            out = dict(out)
+            out["tool"] = "web_search_ticker"
+        return out
 
-    def _web_search(self, query: str, limit: int = 8) -> dict[str, Any]:
+    def _web_search(
+        self,
+        query: str = "",
+        limit: int = 8,
+        ticker: str = "",
+        angle: str = "news",
+    ) -> dict[str, Any]:
+        """Web/news search. Pass free-text query and/or ticker (+ optional angle)."""
+        t = (ticker or "").strip()
         q = (query or "").strip()
+        if t and not q:
+            out = self._web_search_ticker(t, angle=angle or "news", limit=int(limit))
+            if isinstance(out, dict):
+                out = dict(out)
+                out["tool"] = "web_search"
+            return out
+        if not q:
+            return {
+                "tool": "web_search",
+                "as_of": _now_iso(),
+                "error": "query or ticker required",
+            }
         if len(q) > 300:
             q = q[:300]
         # soft reject obvious non-research abuse patterns

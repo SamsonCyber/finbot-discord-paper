@@ -91,18 +91,17 @@ class TurnState:
                 ):
                     paths.append(str(c["image_path"]))
         for path in paths:
-            p = Path(path)
             try:
-                if p.is_file() and p.stat().st_size > 0:
-                    resolved = str(p.resolve())
-                    if resolved not in self.attachments:
-                        self.attachments.append(resolved)
-                else:
-                    log.warning(
-                        "chart attach path missing or empty: %s exists=%s",
-                        path,
-                        p.is_file(),
-                    )
+                from src.agent.security import is_safe_attachment_path
+
+                ok, reason = is_safe_attachment_path(path)
+                if not ok:
+                    log.warning("chart attach path denied: %s (%s)", path, reason)
+                    continue
+                p = Path(path).expanduser().resolve()
+                resolved = str(p)
+                if resolved not in self.attachments:
+                    self.attachments.append(resolved)
             except OSError as e:
                 log.warning("chart attach path error %s: %s", path, e)
                 continue

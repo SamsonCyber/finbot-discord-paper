@@ -20,6 +20,23 @@ _DEFAULT_CHARS = 12_000
 _TAG_RE = re.compile(r"<[^>]+>", re.I)
 _WS_RE = re.compile(r"[ \t\f\v]+")
 _BLANK_RE = re.compile(r"\n{3,}")
+# 8-K / 10-Q item headers (plain after strip)
+_ITEM_RE = re.compile(
+    r"(?i)\bItem\s+(\d{1,2}\.\d{2})\s*[.\-–—:]?\s*([^\n]{0,120})"
+)
+# Prefer earnings / material-event items for the default excerpt window
+_PRIORITY_ITEMS = (
+    "2.02",  # results of operations
+    "1.01",  # material definitive agreement
+    "1.02",
+    "2.01",
+    "2.03",
+    "3.02",  # unregistered sales
+    "5.02",  # director/officer
+    "7.01",  # regulation FD
+    "8.01",
+    "9.01",  # exhibits (often just lists)
+)
 
 
 def _now_iso() -> str:
@@ -39,6 +56,95 @@ def strip_html(raw: str) -> str:
     return text.strip()
 
 
+def list_item_headers(plain: str) -> list[dict[str, Any]]:
+    """Return Item N.NN hits with start offset and title snippet."""
+    out: list[dict[str, Any]] = []
+    seen: set[str] = set()
+    for m in _ITEM_RE.finditer(plain or ""):
+        num = (m.group(1) or "").strip()
+        title = (m.group(2) or "").strip()
+        key = f"{num}:{m.start()}"
+        if key in seen:
+            continue
+        seen.add(key)
+        out.append(
+            {
+                "item": num,
+                "title": title[:100],
+                "start": m.start(),
+            }
+        )
+    return out
+
+
+def focus_filing_text(
+    plain: str,
+    *,
+    max_chars: int = _DEFAULT_CHARS,
+    focus: str | None = None,
+) -> tuple[str, list[str]]:
+    """Pick a useful window of plain EDGAR text (Item sections over cover page).
+
+    Returns (excerpt, item_numbers_included).
+    """
+    text = (plain or "").strip()
+    if not text:
+        return "", []
+    max_chars = max(500, min(int(max_chars), 200_000))
+    items = list_item_headers(text)
+    if not items:
+        return text[:max_chars], []
+
+    focus_u = (focus or "").strip().upper()
+    # Choose start: preferred item, else first real Item
+    start_at = items[0]["start"]
+    if focus_u:
+        # focus may be "2.02" or "earnings" / free text → prefer 2.02
+        want = focus_u.replace("ITEM", "").strip()
+        for it in items:
+            if str(it["item"]).upper() == want or want in str(it["title"]).upper():
+                start_at = int(it["start"])
+                break
+        else:
+            for pref in _PRIORITY_ITEMS:
+                for it in items:
+                    if str(it["item"]) == pref:
+                        start_at = int(it["start"])
+                        break
+                else:
+                    continue
+                break
+    else:
+        for pref in _PRIORITY_ITEMS:
+            for it in items:
+                if str(it["item"]) == pref:
+                    start_at = int(it["start"])
+                    break
+            else:
+                continue
+            break
+
+    window = text[start_at : start_at + max_chars]
+    # If window is short (end of doc), backfill from earlier items
+    if len(window) < min(max_chars, 2000) and start_at > 0:
+        window = text[max(0, start_at - (max_chars - len(window))) : start_at + max_chars]
+        window = window[:max_chars]
+
+    included = [
+        str(it["item"])
+        for it in items
+        if start_at <= int(it["start"]) < start_at + max_chars
+    ]
+    # de-dupe preserve order
+    seen_i: set[str] = set()
+    items_out: list[str] = []
+    for n in included:
+        if n not in seen_i:
+            seen_i.add(n)
+            items_out.append(n)
+    return window, items_out
+
+
 def is_sec_archives_url(url: str) -> bool:
     try:
         p = urlparse(url)
@@ -56,8 +162,13 @@ def fetch_filing_body(
     *,
     max_chars: int = _DEFAULT_CHARS,
     timeout: float = 25.0,
+    focus: str | None = None,
 ) -> dict[str, Any]:
-    """Fetch filing document text. Returns dict with text or error."""
+    """Fetch filing document text. Returns dict with text or error.
+
+    ``text`` is focused on Item sections (not EDGAR cover-page boilerplate)
+    so claim audit and agent cites have substance.
+    """
     import httpx
 
     raw_url = (url or "").strip()
@@ -171,19 +282,29 @@ def fetch_filing_body(
     else:
         plain = strip_html(raw_text) if "<" in raw_text[:200] else raw_text.strip()
 
+    headers = list_item_headers(plain)
+    body, items_included = focus_filing_text(
+        plain, max_chars=max_chars, focus=focus
+    )
     truncated = len(plain) > max_chars or len(content) >= _MAX_DOWNLOAD
-    body = plain[:max_chars]
     return {
         "ok": True,
         "url": raw_url,
         "final_url": final_url,
         "content_type": ctype or None,
         "chars": len(body),
+        "full_chars": len(plain),
         "truncated": truncated,
         "text": body,
+        "items": [h["item"] for h in headers[:20]],
+        "items_in_excerpt": items_included,
         "as_of": _now_iso(),
-        "reliability": "PROBABLE",  # body present; interpretation still human/agent
-        "note": "Plain text excerpt from EDGAR document. Not full XBRL parse.",
+        # Body text is tool-fetched (VERIFIED presence). Interpretation still PROBABLE.
+        "reliability": "VERIFIED" if body else "UNSURE",
+        "note": (
+            "Plain text Item-focused excerpt from EDGAR (not full XBRL). "
+            "Cite form+date+URL; tag claim interpretation PROBABLE until quoted."
+        ),
     }
 
 

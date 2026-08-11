@@ -98,21 +98,23 @@ def with_tool_footer(
 
 
 def load_discord_files(paths: list[Any] | None, *, max_files: int = 3) -> list[Any]:
-    """Build discord.File list from local paths (images/charts)."""
+    """Build discord.File list from local paths (images/charts).
+
+    Hard path jail via is_safe_attachment_path before upload.
+    """
     import discord
+
+    from src.agent.security import is_safe_attachment_path
 
     files: list[Any] = []
     for raw in list(paths or [])[:max_files]:
         try:
-            path = Path(raw)
-            if path.is_file() and path.stat().st_size > 0:
-                files.append(discord.File(str(path), filename=path.name))
-            else:
-                log.warning(
-                    "load_discord_files skip missing/empty path=%s exists=%s",
-                    raw,
-                    path.is_file() if path else False,
-                )
+            ok, reason = is_safe_attachment_path(raw)
+            if not ok:
+                log.warning("load_discord_files deny path=%s reason=%s", raw, reason)
+                continue
+            path = Path(raw).expanduser().resolve()
+            files.append(discord.File(str(path), filename=path.name))
         except Exception as e:
             log.warning("skip attachment %s: %s", raw, e)
     if paths and not files:

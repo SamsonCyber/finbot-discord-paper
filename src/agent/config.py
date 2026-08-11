@@ -6,4 +6,4 @@ progress heartbeats). Production and tests should import from
 keeps working.
 """
 
-from src.discord.config import *  # noqa: F403
+from src.discord.config import *  # noqa: F403  # lint-layers: barrel -- intentional compat re-export

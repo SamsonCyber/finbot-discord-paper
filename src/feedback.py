@@ -15,13 +15,10 @@ Usage:
 
 from __future__ import annotations
 
-import html
 import re
 import sqlite3
-import time
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Optional
 
 DATA_DIR = Path(__file__).parent.parent / "data"
 DATA_DIR.mkdir(exist_ok=True)
@@ -35,8 +32,8 @@ VALID_STATUSES = {"open", "acknowledged", "investigating", "auto-fixed", "needs-
 def _sanitize(text: str, max_len: int = 2000) -> str:
     """Strip HTML/script tags and limit length. Prevents XSS."""
     text = text.strip()
-    text = re.sub(r'<[^>]+>', '', text)         # strip HTML tags
-    text = html.escape(text)                      # escape remaining entities
+    text = re.sub(r'<[^>]+>', '', text)  # strip HTML tags
+    # Plain text for Discord/agent consumers (not HTML). Do not html.escape.
     text = re.sub(r'[\x00-\x08\x0b\x0c\x0e-\x1f]', '', text)  # strip control chars
     return text[:max_len]
 
@@ -106,7 +103,7 @@ class FeedbackDB:
             row = conn.execute("SELECT * FROM feedback WHERE id = ?", (row_id,)).fetchone()
             return dict(row) if row else {"id": row_id}
 
-    def get(self, feedback_id: int) -> Optional[dict]:
+    def get(self, feedback_id: int) -> dict | None:
         """Get a single feedback item by ID."""
         with self._conn() as conn:
             row = conn.execute(
@@ -123,7 +120,7 @@ class FeedbackDB:
             ).fetchall()
             return [dict(r) for r in rows]
 
-    def list_all(self, status: Optional[str] = None, limit: int = 100) -> list[dict]:
+    def list_all(self, status: str | None = None, limit: int = 100) -> list[dict]:
         """List all feedback (admin). Optionally filter by status."""
         with self._conn() as conn:
             if status and status in VALID_STATUSES:
@@ -149,7 +146,7 @@ class FeedbackDB:
             ).fetchall()
             return [dict(r) for r in rows]
 
-    def update_status(self, feedback_id: int, status: str) -> Optional[dict]:
+    def update_status(self, feedback_id: int, status: str) -> dict | None:
         """Update the status of a feedback item."""
         if status not in VALID_STATUSES:
             raise ValueError(f"Invalid status: {status}. Must be one of {VALID_STATUSES}")
@@ -163,7 +160,7 @@ class FeedbackDB:
             row = conn.execute("SELECT * FROM feedback WHERE id = ?", (feedback_id,)).fetchone()
             return dict(row) if row else None
 
-    def set_agent_report(self, feedback_id: int, report: str, status: str) -> Optional[dict]:
+    def set_agent_report(self, feedback_id: int, report: str, status: str) -> dict | None:
         """Store the auto-fix agent's report and update status."""
         if status not in VALID_STATUSES:
             raise ValueError(f"Invalid status: {status}")
@@ -190,7 +187,7 @@ class FeedbackDB:
 
 
 # Singleton
-_db: Optional[FeedbackDB] = None
+_db: FeedbackDB | None = None
 
 def get_feedback_db() -> FeedbackDB:
     global _db

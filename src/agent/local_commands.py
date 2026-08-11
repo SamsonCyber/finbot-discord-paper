@@ -106,7 +106,7 @@ def _section_overview(*, is_owner: bool) -> str:
         "· Prefs in plain English: `keep answers short` · `always use 15m charts`\n"
         "\n"
         "**Session**\n"
-        "`/reset` clear chat · `/auth <pin>` · `/lock`"
+        "`/reset` clear chat · `/auth <pin>` · `/lock` · `/bug <issue>` report to Solo"
         f"{owner_line}\n"
         "\n"
         "**Full help by topic**\n"
@@ -240,6 +240,7 @@ def _section_session() -> str:
         "  Wipe chat + notes + prefs + pine + thesis cards.\n"
         "· `/auth <pin>` unlock after idle/lock\n"
         "· `/lock` lock session now\n"
+        "· `/bug <what broke>` · `!bug` · `/report` — file a bug; Solo gets a DM\n"
         "· `/help [topic]` this reference\n"
         "\n"
         "Research is DM-only on the allowlist. No guild channel agent chat."
@@ -465,7 +466,7 @@ def handle_local_command(
     if session is not None:
         return _scrub(session)
 
-    # Bug reports: any allowlisted user (uses display_name for owner DMs)
+    # Bug reports: any allowlisted user; DMs owners (before help so "/bug help" works)
     try:
         from src.agent.bug_report_cmd import handle_bug_command
 

@@ -108,13 +108,13 @@ NODES: dict[str, ToolNode] = {
         when="RSI / MACD / structure / quant flags",
         how="Technicals + Raven model scalars (no full series dumps).",
         pairs=("get_ohlcv", "tv_levels"),
-        next=("chart_tv", "explain_ta"),
+        next=("chart", "explain_ta"),
     ),
     "explain_ta": ToolNode(
         FAM_TECH,
         when="explain the tape / TA bullets",
         how="Short TA bullets grounded in OHLCV + technicals.",
-        pairs=("chart_tv", "tv_levels"),
+        pairs=("chart", "tv_levels"),
         requires_before=("get_ohlcv",),
     ),
     # ── fund ──
@@ -220,7 +220,7 @@ NODES: dict[str, ToolNode] = {
         when="headlines / why moving",
         how="Recent headlines for ticker (PROBABLE).",
         pairs=("get_ohlcv", "catalyst_pack"),
-        next=("web_search_ticker", "x_search_ticker"),
+        next=("web_search", "x_search"),
     ),
     "catalyst_pack": ToolNode(
         FAM_NEWS,
@@ -260,24 +260,24 @@ NODES: dict[str, ToolNode] = {
     "chart": ToolNode(
         FAM_CHART,
         when="chart / picture / levels visual",
-        how="One chart tool: TV||matplotlib race, first PNG attaches.",
+        how="One chart tool: TV||matplotlib race, first PNG attaches. Prefer this only.",
         pairs=("tv_levels", "explain_ta"),
         prefer_over=("chart_tv", "chart_quick"),
         next=("tv_levels",),
     ),
     "chart_tv": ToolNode(
         FAM_CHART,
-        when="alias of chart (legacy name)",
-        how="Same as chart: TV||matplotlib race, first PNG wins.",
+        when="hidden alias of chart (not on model surface)",
+        how="Same as chart. SURFACE_HIDDEN; callable for backcompat only.",
         pairs=("tv_levels", "explain_ta"),
-        prefer_over=("chart_quick",),
+        prefer_over=(),
         next=("tv_levels",),
-        avoid="Prefer chart; chart_tv is a backcompat alias.",
+        avoid="Do not call; use chart.",
     ),
     "chart_quick": ToolNode(
         FAM_CHART,
-        when="deprecated",
-        how="Deprecated local-only alias. Use chart.",
+        when="hidden deprecated alias of chart",
+        how="Local-only chart alias. SURFACE_HIDDEN.",
         prefer_over=(),
         avoid="Do not call; use chart instead.",
     ),
@@ -309,28 +309,32 @@ NODES: dict[str, ToolNode] = {
     ),
     "web_search": ToolNode(
         FAM_WEB,
-        when="open web/news query",
-        how="Web/news search by free-text query.",
-        pairs=("web_news_search",),
+        when="open web/news query or ticker news angle",
+        how="Web/news search: free-text query and/or ticker (+ optional angle).",
+        pairs=("web_news_search", "get_news", "x_search"),
+        prefer_over=("web_search_ticker",),
     ),
     "web_search_ticker": ToolNode(
         FAM_WEB,
-        when="news angle on a ticker",
-        how="News search scoped to ticker + optional angle.",
-        pairs=("get_news", "x_search_ticker"),
+        when="hidden alias — use web_search(ticker=)",
+        how="Ticker-scoped news. SURFACE_HIDDEN; folded into web_search.",
+        pairs=("get_news", "x_search"),
+        avoid="Do not call; use web_search with ticker=.",
     ),
     # ── x ──
     "x_search": ToolNode(
         FAM_X,
-        when="timeline chatter / narrative",
-        how="X/Twitter search (read-only SuperGrok path).",
-        pairs=("x_search_ticker",),
+        when="timeline chatter / narrative / cashtag",
+        how="X/Twitter search (read-only). Free-text query and/or ticker cashtag.",
+        pairs=("get_news", "catalyst_pack"),
+        prefer_over=("x_search_ticker",),
     ),
     "x_search_ticker": ToolNode(
         FAM_X,
-        when="cashtag chatter",
-        how="X cashtag search for ticker.",
+        when="hidden alias — use x_search(ticker=)",
+        how="Cashtag search. SURFACE_HIDDEN; folded into x_search.",
         pairs=("get_news", "catalyst_pack"),
+        avoid="Do not call; use x_search with ticker=.",
     ),
     "x_user_lookup": ToolNode(
         FAM_X,
@@ -384,6 +388,13 @@ NODES: dict[str, ToolNode] = {
         prefer_over=("get_sec_filings",),
         avoid="Do not skip on macro/rates asks; Fed itself has no SEC filing.",
     ),
+    "get_fed_odds": ToolNode(
+        FAM_MACRO,
+        when="Fed hike/cut odds / FOMC probability / FedWatch",
+        how="CME-derived fed funds target-range odds (hold/hike/cut %). PROBABLE.",
+        pairs=("get_macro_context", "macro_sec_pack", "index_snapshot"),
+        avoid="Do not invent Fed odds; call this tool.",
+    ),
     # ── scan (TradingView screener via src.scanner) ──
     "list_scan_presets": ToolNode(
         FAM_SCAN,
@@ -396,15 +407,27 @@ NODES: dict[str, ToolNode] = {
         when="screen the market / preset scan / oversold / volume surge",
         how="TradingView screener preset (volume_surge, oversold, sc_breakout, …).",
         pairs=("list_scan_presets",),
-        next=("chart_tv", "dossier_quick"),
+        next=("chart", "dossier_quick"),
         prefer_over=("run_custom_scan",),
     ),
     "run_custom_scan": ToolNode(
         FAM_SCAN,
-        when="custom screen (RVOL/RSI/change filters, no preset name)",
-        how="Custom TV screener: min_market_cap, min_rel_volume, RSI/change bounds.",
-        next=("chart_tv", "dossier_quick"),
+        when="custom screen (RVOL/RSI/change filters, no preset name) — owner",
+        how="Custom TV screener: min_market_cap, min_rel_volume, RSI/change bounds. Owner only.",
+        next=("chart", "dossier_quick"),
         avoid="Prefer run_scan when a named preset fits.",
+    ),
+    "run_crypto_scan": ToolNode(
+        FAM_SCAN,
+        when="crypto movers screen — owner",
+        how="Crypto movers via optional tvscreener backend. Owner only.",
+        avoid="Optional dependency; soft-fail if tvscreener missing.",
+    ),
+    "discover_scan_fields": ToolNode(
+        FAM_SCAN,
+        when="which screener fields exist — owner",
+        how="Search TV screener field ids before custom scans. Owner only.",
+        next=("run_custom_scan",),
     ),
     # ── packs ──
     "dossier_quick": ToolNode(
@@ -417,26 +440,25 @@ NODES: dict[str, ToolNode] = {
             "implied_move_pct range. Default casual company entry. Surface "
             "value.discord_fund_block, quant_line, earnings last/next, consensus."
         ),
-        pairs=("chart_tv", "get_earnings"),
+        pairs=("chart", "get_earnings"),
         next=("deep_research", "get_earnings"),
         prefer_over=("get_full_dossier", "dossier_deep"),
     ),
     "dossier_deep": ToolNode(
         FAM_PACK,
-        when="deep multi-source without full Discord pack (rare)",
-        how="Deep multi-source dossier (heavier than quick). Prefer deep_research for chat.",
+        when="owner: deep multi-source without full Discord pack (rare)",
+        how="Deep multi-source dossier (heavier than quick). Owner only. Prefer deep_research for chat.",
         prefer_over=(),
         next=("deep_research",),
-        avoid="For Discord depth language prefer deep_research. Prefer dossier_quick for casual.",
+        avoid="Owner-only. Prefer deep_research for depth; dossier_quick for casual.",
     ),
     "get_full_dossier": ToolNode(
         FAM_PACK,
-        when="legacy full pack — do not use for chat",
-        how="Legacy raw multi-source pack. Deprecated for agent chat paths.",
+        when="legacy full pack — owner-compat only",
+        how="Legacy raw multi-source pack. Owner only. Deprecated for agent chat paths.",
         prefer_over=(),
         avoid=(
-            "LEGACY. Never prefer this. Use dossier_quick (casual) or deep_research (depth). "
-            "get_full_dossier is owner-compat only."
+            "LEGACY owner-only. Never prefer this. Use dossier_quick (casual) or deep_research (depth)."
         ),
     ),
     "deep_research": ToolNode(
@@ -511,7 +533,7 @@ NODES: dict[str, ToolNode] = {
             "Card + notes + chat hits pack + local markdown export_path + paper research stub. "
             "Then write Discord narrative; refresh prices."
         ),
-        next=("get_ohlcv", "chart_tv"),
+        next=("get_ohlcv", "chart"),
         prefer_over=("list_thesis_notes",),
     ),
     "record_thesis_outcome": ToolNode(
@@ -616,7 +638,7 @@ PATHS: dict[str, dict[str, Any]] = {
         "when": "TICKER? / thoughts / light ask",
         "steps": ["dossier_quick", "get_ohlcv", "get_news"],
         "optional": [
-            "chart_tv",
+            "chart",
             "get_short_interest",
             "get_earnings",
             "position_size",
@@ -655,7 +677,7 @@ PATHS: dict[str, dict[str, Any]] = {
         "when": "why is it moving",
         "steps": ["catalyst_pack", "get_ohlcv", "get_sec_filings"],
         "optional": [
-            "x_search_ticker",
+            "x_search",
             "get_news",
             "get_sec_filing_body",
             "audit_claim",
@@ -664,7 +686,7 @@ PATHS: dict[str, dict[str, Any]] = {
     },
     "chart": {
         "when": "chart / levels / picture",
-        "steps": ["chart_tv", "tv_levels"],
+        "steps": ["chart", "tv_levels"],
         "optional": ["explain_ta", "get_chart_history"],
     },
     "sec_claim": {
@@ -675,7 +697,7 @@ PATHS: dict[str, dict[str, Any]] = {
     "compare": {
         "when": "A vs B / relative",
         "steps": ["compare_tickers"],
-        "optional": ["chart_tv"],
+        "optional": ["chart"],
     },
     "tape": {
         "when": "market today / tape / session",
@@ -725,7 +747,7 @@ PATHS: dict[str, dict[str, Any]] = {
             "web_search",
             "web_news_search",
             "x_search",
-            "chart_tv",
+            "chart",
             "deep_research",
         ],
     },
@@ -735,7 +757,7 @@ PATHS: dict[str, dict[str, Any]] = {
         "optional": [
             "list_scan_presets",
             "run_custom_scan",
-            "chart_tv",
+            "chart",
             "dossier_quick",
             "index_snapshot",
             "market_session",
@@ -756,7 +778,7 @@ PATHS: dict[str, dict[str, Any]] = {
     "thesis_writeup": {
         "when": "full report / put my thesis together",
         "steps": ["compile_thesis_report", "get_ohlcv"],
-        "optional": ["chart_tv", "board_list"],
+        "optional": ["chart", "board_list"],
     },
     "note": {
         "when": "add that / note that",
@@ -838,7 +860,7 @@ def agent_guide_block(*, max_chars: int = 2200) -> str:
 
     lines.append("")
     lines.append(
-        "Edges: deep_research ≫ dossier_*; chart_tv ≫ chart_quick; "
+        "Edges: deep_research ≫ dossier_*; chart ≫ chart_tv/chart_quick (hidden); "
         "get_sec_filings → get_sec_filing_body → audit_claim; "
         "macro/rates → macro_sec_pack (always) + get_macro_context; "
         "board_list before board_add; add_thesis_note for 'add that'."

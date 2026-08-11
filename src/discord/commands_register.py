@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import asyncio
-import json
 import logging
 import os
 import re
@@ -13,23 +12,65 @@ import discord
 
 log = logging.getLogger("raven.discord.commands")
 
-from .config import (
-    BRAND_COLOR, SUCCESS_COLOR, DANGER_COLOR, WARNING_COLOR, MUTED_COLOR,
-    DIRECTION_EMOJI, QUANT_ALERT_CONFIG, DEFAULT_SYMBOLS, BOT_FOOTER,
-    RUMOR_CHANNEL_NAME, RUMOR_SCAN_INTERVAL, CHART_SERVICE_URL, CHART_SERVICE_TOKEN_FILE,
-    CHART_SERVICE_TIMEOUT, CHART_SERVICE_TIMEFRAMES,
-)
-from .utils import (
-    embed, bar, get_user_tier, save_subs,
-    save_prefs, get_sentiment_consensus,
-    load_price_alerts, save_price_alerts,
-)
+import src.discord.commands_support as _sup
+
 from . import feeds
 
-# Import support symbols into this module so nested handlers resolve bare names
-# the same way they did in the monolith (bot_instance, helpers, loops helpers).
-from .commands_support import *  # noqa: F401, F403
-import src.discord.commands_support as _sup
+# Explicit dependency wiring (was `from .commands_support import *`). The
+# monolith's star-import hid these edges; name them so the import-boundary
+# linter can enforce the graph instead of hoping.
+from .commands_support import (
+    PSK_DIR,
+    _active_analyses,
+    _build_newsletter_html,
+    _build_scanner_embed,
+    _classify_fire_type,
+    _claude_synthesize,
+    _format_detailed_intel_embed,
+    _format_detailed_rumor_embed,
+    _generate_pdf,
+    _get_all_watched_symbols,
+    _get_user_tickers,
+    _is_bugfix_authorized,
+    _is_guild_owner,
+    _last_scan_results,
+    _poll_trending_feeds,
+    _qwen_classify,
+    _run_engine,
+    daily_setup_pipeline,
+    recap_morning_picks,
+)
+from src.analysis.orchestrator import (
+    AnalysisOrchestrator,
+    format_report_discord,
+    format_report_markdown,
+)
+from .config import (
+    BOT_FOOTER,
+    BRAND_COLOR,
+    CHART_SERVICE_TIMEFRAMES,
+    CHART_SERVICE_TIMEOUT,
+    CHART_SERVICE_TOKEN_FILE,
+    CHART_SERVICE_URL,
+    DANGER_COLOR,
+    DEFAULT_SYMBOLS,
+    DIRECTION_EMOJI,
+    MUTED_COLOR,
+    QUANT_ALERT_CONFIG,
+    SUCCESS_COLOR,
+    WARNING_COLOR,
+)
+from .utils import (
+    bar,
+    embed,
+    get_sentiment_consensus,
+    get_user_tier,
+    load_price_alerts,
+    save_prefs,
+    save_price_alerts,
+    save_subs,
+)
+
 
 def register_commands(bot_ref):
     """Register all bot commands. Called from bot.py before bot.run()."""
@@ -203,7 +244,7 @@ def register_commands(bot_ref):
             # Auto-cache historical data in background
             caching = []
             try:
-                from src.feeds.market_cache import start_cache_job, MarketCache
+                from src.feeds.market_cache import MarketCache, start_cache_job
                 for t in added:
                     cache = MarketCache(t)
                     if not cache.get_status()["cached"]:
@@ -287,7 +328,7 @@ def register_commands(bot_ref):
     @bot_ref.command(name="alerts")
     async def cmd_alerts(ctx, action: str = "status"):
         """Control the quant engine."""
-        global quant_engine, news_aggregator  # noqa: PLW0603
+        global quant_engine, news_aggregator
 
         if action == "start":
             if quant_engine and hasattr(quant_engine, '_running') and quant_engine._running:
@@ -768,7 +809,8 @@ def register_commands(bot_ref):
     @bot_ref.command(name="scan")
     async def cmd_scan(ctx, *, query: str = ""):
         """Stock screener."""
-        from src.feeds.stock_screener import scan as run_screen, get_preset_list
+        from src.feeds.stock_screener import get_preset_list
+        from src.feeds.stock_screener import scan as run_screen
 
         if not query:
             presets = get_preset_list()
@@ -838,7 +880,10 @@ def register_commands(bot_ref):
         `!solo clear`               -- empty the list (admin-ish — prompts)
         `!solo size`                -- just the count
         """
-        import re, yaml as _yaml
+        import re
+
+        import yaml as _yaml
+
         from .config import WATCHLISTS_FILE
 
         action = (action or "").lower().strip()
@@ -1494,6 +1539,7 @@ def register_commands(bot_ref):
 
                     # Attach TV-first chart (fail-fast then matplotlib).
                     import io as _io
+
                     from src.analysis.chart_service import fetch_chart as _fetch_chart
                     try:
                         chart_result = await _fetch_chart(
@@ -1715,6 +1761,7 @@ def register_commands(bot_ref):
 
             # Attach TV-first chart image (short TV budget, then matplotlib).
             import io as _io
+
             from src.analysis.chart_service import fetch_chart as _fetch_chart
             try:
                 chart_result = await _fetch_chart(
@@ -1762,9 +1809,9 @@ def register_commands(bot_ref):
             !tvchart NVDA W
             !tv AAPL 60
         """
+        import asyncio as _asyncio
         import io
         from pathlib import Path as _P
-        import asyncio as _asyncio
 
         try:
             import requests as _requests
@@ -1858,7 +1905,7 @@ def register_commands(bot_ref):
             file = discord.File(io.BytesIO(resp.content), filename=filename)
             chart_embed = embed(
                 title=f"{ticker}  \u2022  {timeframe}",
-                desc=f"Live TradingView screenshot. Layout preserved from your desktop session.",
+                desc="Live TradingView screenshot. Layout preserved from your desktop session.",
                 color=BRAND_COLOR,
             )
             chart_embed.set_image(url=f"attachment://{filename}")
@@ -2205,7 +2252,7 @@ def register_commands(bot_ref):
             psk_backend = str(PSK_DIR / "backend")
             if psk_backend not in sys.path:
                 sys.path.insert(0, psk_backend)
-            from app.intel.feeds import poll_all_feeds, get_unreported_items
+            from app.intel.feeds import get_unreported_items, poll_all_feeds
             await poll_all_feeds()
             psk_items = get_unreported_items(limit=200)
         except Exception:
@@ -2322,10 +2369,10 @@ def register_commands(bot_ref):
         if send_email:
             try:
                 import smtplib
-                from email.mime.text import MIMEText
-                from email.mime.multipart import MIMEMultipart
-                from email.mime.base import MIMEBase
                 from email import encoders
+                from email.mime.base import MIMEBase
+                from email.mime.multipart import MIMEMultipart
+                from email.mime.text import MIMEText
 
                 app_pw_file = Path.home() / ".secrets" / "email_app_password.txt"
                 email_addr = "shotgunsamm6@gmail.com"
@@ -2424,8 +2471,8 @@ def register_commands(bot_ref):
         ))
 
         try:
-            from src.social import get_cashtag_tweets
             from src.rumor_detector import analyze_rumors
+            from src.social import get_cashtag_tweets
             from src.social_intel import generate_intelligence_brief
 
             raw = await get_cashtag_tweets(ticker, 25)
@@ -2622,8 +2669,8 @@ def register_commands(bot_ref):
     async def cmd_scoreboard(ctx):
         """Show weekly signal performance scoreboard. Usage: !scoreboard"""
         try:
-            from src.tracking import get_weekly_stats
             from src.discord.formatters import format_weekly_scoreboard
+            from src.tracking import get_weekly_stats
             stats = await asyncio.to_thread(get_weekly_stats)
 
             if stats.get('total', 0) == 0:
@@ -3003,7 +3050,8 @@ def register_commands(bot_ref):
         !finbot lists         -- show all named watchlists
         """
         import yaml
-        from .config import WATCHLISTS_FILE, SCREENER_SCRIPT
+
+        from .config import SCREENER_SCRIPT, WATCHLISTS_FILE
 
         def _load_watchlists():
             if not WATCHLISTS_FILE.exists():
@@ -3166,6 +3214,7 @@ def register_commands(bot_ref):
         # ── !finbot status ──
         if action == "status":
             import json
+
             from .config import DATA_DIR
             e = embed(title="Scanner Status", color=BRAND_COLOR)
 
@@ -3444,9 +3493,9 @@ def register_commands(bot_ref):
             e = embed(
                 title=f"Market Discovery -- {len(discoveries)} new tickers",
                 desc=(
-                    f"Scanned 3,600+ stocks. Showing names not in solo_picks "
-                    f"(under $30B cap).\n"
-                    f"Use `!finbot add TICK1 TICK2` to add any to the watchlist."
+                    "Scanned 3,600+ stocks. Showing names not in solo_picks "
+                    "(under $30B cap).\n"
+                    "Use `!finbot add TICK1 TICK2` to add any to the watchlist."
                 ),
                 color=BRAND_COLOR,
             )
@@ -3551,6 +3600,7 @@ def register_commands(bot_ref):
         # ── !finbot stats ──
         if action == "stats":
             import json
+
             from .config import DATA_DIR
 
             # Check for cached results first

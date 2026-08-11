@@ -18,18 +18,21 @@ import discord
 
 log = logging.getLogger("raven.discord.commands")
 
+from . import feeds
 from .config import (
-    BRAND_COLOR, SUCCESS_COLOR, DANGER_COLOR, WARNING_COLOR, MUTED_COLOR,
-    DIRECTION_EMOJI, QUANT_ALERT_CONFIG, DEFAULT_SYMBOLS, BOT_FOOTER,
-    RUMOR_CHANNEL_NAME, RUMOR_SCAN_INTERVAL, CHART_SERVICE_URL, CHART_SERVICE_TOKEN_FILE,
-    CHART_SERVICE_TIMEOUT, CHART_SERVICE_TIMEFRAMES,
+    BOT_FOOTER,
+    BRAND_COLOR,
+    DANGER_COLOR,
+    DEFAULT_SYMBOLS,
+    MUTED_COLOR,
+    RUMOR_CHANNEL_NAME,
+    RUMOR_SCAN_INTERVAL,
+    SUCCESS_COLOR,
+    WARNING_COLOR,
 )
 from .utils import (
-    embed, bar, get_user_tier, save_subs,
-    save_prefs, get_sentiment_consensus,
-    load_price_alerts, save_price_alerts,
+    embed,
 )
-from . import feeds
 
 # ── Module-level state ───────────────────────────────────────────────
 
@@ -311,8 +314,9 @@ _TRENDING_FEEDS = [
 
 async def _poll_trending_feeds() -> list[dict]:
     """Poll trending feeds directly (not in PSK DB). Returns raw items."""
-    import feedparser
     import hashlib
+
+    import feedparser
     import httpx
 
     items = []
@@ -737,16 +741,23 @@ async def _generate_pdf(markdown: str, title: str, item_count: int = 0, source_c
     """Generate a professional dark-themed PDF newsletter with charts."""
     from .config import DATA_DIR
     try:
-        from reportlab.lib.pagesizes import letter
-        from reportlab.lib.units import inch
-        from reportlab.lib.colors import HexColor, Color
-        from reportlab.lib.styles import ParagraphStyle
-        from reportlab.platypus import (
-            SimpleDocTemplate, Paragraph, Spacer, HRFlowable,
-            Table, TableStyle, KeepTogether, Flowable,
-        )
-        from reportlab.lib.enums import TA_CENTER
         import math
+
+        from reportlab.lib.colors import Color, HexColor
+        from reportlab.lib.enums import TA_CENTER
+        from reportlab.lib.pagesizes import letter
+        from reportlab.lib.styles import ParagraphStyle
+        from reportlab.lib.units import inch
+        from reportlab.platypus import (
+            Flowable,
+            HRFlowable,
+            KeepTogether,
+            Paragraph,
+            SimpleDocTemplate,
+            Spacer,
+            Table,
+            TableStyle,
+        )
 
         pdf_path = DATA_DIR / f"the_wire_{datetime.now().strftime('%Y%m%d_%H%M')}.pdf"
         today = datetime.now().strftime("%B %d, %Y")
@@ -1499,7 +1510,7 @@ def _history_dir():
     return p
 
 
-def _history_path(fire_type: str, date: str | None = None) -> "Path":
+def _history_path(fire_type: str, date: str | None = None) -> Path:
     """Return data/setup_pipeline_history/{YYYY-MM-DD}_{fire_type}.json."""
     try:
         from zoneinfo import ZoneInfo
@@ -1725,7 +1736,7 @@ async def daily_setup_pipeline(bot, top_n: int = 3, throttle_ms: int = 250,
       - Persist manifest + archive copy for next-fire recap (unfiltered —
         grading/recap want the full scanner truth, not just what Discord saw)
     """
-    from src.scanner_runner import run_solo_picks_pipeline, GROUPS
+    from src.scanner_runner import GROUPS, run_solo_picks_pipeline
 
     fire_type = fire_type or _classify_fire_type()
     result = await asyncio.to_thread(run_solo_picks_pipeline, top_n, True, 20)
@@ -1876,9 +1887,9 @@ async def daily_setup_pipeline(bot, top_n: int = 3, throttle_ms: int = 250,
 
     # 3. Persist manifest + charts for the web /scanner tab
     try:
-        from pathlib import Path as _Path
-        from datetime import datetime as _dt
         import json as _json
+        from datetime import datetime as _dt
+        from pathlib import Path as _Path
 
         data_dir = _Path("data")
         web_charts = _Path("web/charts/pipeline")
@@ -2035,7 +2046,6 @@ async def weekly_scoreboard_loop(bot):
 # rom .commands import weekly_backtest_loop keeps working.
 from .schedulers import weekly_backtest_loop  # noqa: F401
 
-
 # === WEEKLY DISCOVERY SCHEDULER ===
 # ── Weekly Discovery Loop ────────────────────────────────────────────
 
@@ -2065,7 +2075,9 @@ async def weekly_discovery_loop(bot):
 
         try:
             import json
+
             import yaml
+
             from .config import SCREENER_SCRIPT, WATCHLISTS_FILE
 
             proc = await asyncio.create_subprocess_exec(
@@ -2225,10 +2237,10 @@ async def _run_rumor_scan():
     if not tickers:
         return
 
-    from src.social import get_cashtag_tweets
     from src.rumor_detector import analyze_rumors
+    from src.social import get_cashtag_tweets
     from src.social_intel import generate_intelligence_brief
-    from src.social_volume import record_snapshot, check_volume_anomaly, get_sentiment_shift
+    from src.social_volume import check_volume_anomaly, get_sentiment_shift, record_snapshot
 
     # Rotate 5 tickers per cycle through the full list
     batch_size = 5
