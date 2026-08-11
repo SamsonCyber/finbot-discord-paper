@@ -48,6 +48,9 @@ _SLOW = frozenset(
     }
 )
 
+# Canonical eleven previously skipped by --skip-slow full-matrix runs.
+SLOW_AUDIT_TOOLS: tuple[str, ...] = tuple(sorted(_SLOW))
+
 
 def _now() -> str:
     return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
@@ -675,12 +678,18 @@ def run_matrix(
     skip_slow: bool = False,
     is_owner: bool = True,
 ) -> dict[str, Any]:
-    """Invoke every registered tool (or subset) and classify outcomes."""
+    """Invoke every registered tool (or subset) and classify outcomes.
+
+    When ``tools`` is an explicit list, those names are always invoked even if
+    they are in ``_SLOW`` (skip_slow only applies to full-registry runs).
+    """
     inv = inventory()
-    names = tools or list(inv["registry_tools"])
+    explicit = tools is not None
+    names = list(tools) if explicit else list(inv["registry_tools"])
     rows: list[dict[str, Any]] = []
     for name in names:
-        if skip_slow and name in _SLOW:
+        # Explicit tool lists are never skip-slowed (caller asked for them).
+        if skip_slow and not explicit and name in _SLOW:
             rows.append(
                 {
                     "tool": name,

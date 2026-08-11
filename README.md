@@ -11,15 +11,32 @@ Paper research only. Not a brokerage. No live order placement.
 
 ## What it does
 
-- **Single-ticker packs:** `dossier_quick`, `deep_research` (multi-phase report with Bull / Bear / Flip / Net lean).
+- **Single-ticker packs:** `dossier_quick` (friend default), `deep_research` (owner multi-phase report with Bull / Bear / Flip / Net lean).
 - **Earnings in consensus:** last print (actual / estimate / surprise) + next date fold into pack lean when data is available (Yahoo with Finnhub fallback).
 - **SEC / EDGAR:** filings list, body fetch, claim audit; display as linked markdown with PROBABLE tags.
-- **Charts:** TradingView race with matplotlib backup; key levels.
+- **Charts:** one model-facing tool `chart` (TV race with matplotlib backup); key levels.
 - **Heatmaps:** market (S&P / GICS nested treemap), sector bars, theme/watchlist maps.
-- **X search:** SuperGrok `x_search` path and optional native X API bearer.
+- **X search:** SuperGrok `x_search` path (query and/or ticker) and optional native X API bearer.
+- **Fed odds:** `get_fed_odds` from 30-Day Fed Funds futures (ZQ=F) lean, PROBABLE.
 - **Thesis memory:** per-user cards/notes and a shared agent board.
 
-Default branch: **`main`** only.
+Default public branch: **`main`**. Active Finbot work branch: **`finbot/dm-ux-sec-x`**.
+
+## Recent updates (tool surface)
+
+| Area | Change |
+|---|---|
+| Friend model surface | ~**67** schemas (allowlist still has callable aliases). |
+| Surface aliases | `chart_tv`, `chart_quick`, `web_search_ticker`, `x_search_ticker` stay registered for backcompat but are **hidden** from `openai_tools` / `names()` (`SURFACE_HIDDEN` in `tiers.py`). |
+| Folded params | `web_search(query?, ticker?, angle?)`; `x_search(query?, ticker?, mode?)`. |
+| Owner packs | `deep_research`, `dossier_deep`, `get_full_dossier` are owner-only. |
+| Scanner tiers | `list_scan_presets` + `run_scan` friend; custom/crypto/discover owner. |
+| New handlers | `position_size`, `elliott_wave` on the registry; `get_fed_odds` module restored/shipped. |
+| Catalyst pack | X portion capped (`FINBOT_CATALYST_X_TIMEOUT`, default 5s) so SuperGrok cannot dominate wall time. |
+| Audit | `scripts/run_tool_audit.py --slow-only` runs the eleven heavy tools; explicit `tools=` is never skip-slowed. |
+| Tests | `tests/test_tool_surface_inventory.py`, `tests/test_fed_odds.py`, `tests/test_slow_tools_matrix.py`. |
+
+Call `list_tools` at runtime for the live graph (families, paths, prefer_over).
 
 ## Layout
 
@@ -94,7 +111,7 @@ Code: `src/agent/filing_summary.py`, `src/agent/sec_cite.py`, `get_sec_filings`.
 
 ## Research tools
 
-Owner registration is on the order of **~70+** tools; friends see a subset. Call `list_tools` at runtime for the live graph.
+Registry has on the order of **~80 handlers**. Friend **model surface** is leaner (~67) after alias demotion. Owner sees more (packs, pine compile, custom scans). Call `list_tools` at runtime for the live graph.
 
 ### Price and session
 
@@ -136,10 +153,10 @@ Owner registration is on the order of **~70+** tools; friends see a subset. Call
 
 | Tool | What it does |
 |---|---|
-| deep_research | Planned multi-phase pack for one ticker. |
-| dossier_deep | Deep multi-source dossier. |
-| dossier_quick | Quick pack + SI + fundamentals + last/next earnings + quant_line + consensus. |
-| get_full_dossier | Legacy raw multi-source pack (prefer dossier_quick / deep_research). |
+| dossier_quick | Friend default: quick pack + SI + fundamentals + last/next earnings + quant_line + consensus. |
+| deep_research | Owner: planned multi-phase pack for one ticker (cost-gated). |
+| dossier_deep | Owner: deep multi-source dossier (prefer deep_research for chat). |
+| get_full_dossier | Owner legacy raw pack (prefer dossier_quick / deep_research). |
 | market_heatmap | Market / sectors / theme treemap PNGs. |
 | list_heatmap_themes | Theme names from watchlists. |
 
@@ -156,19 +173,19 @@ Owner registration is on the order of **~70+** tools; friends see a subset. Call
 
 | Tool | What it does |
 |---|---|
-| catalyst_pack | Catalyst pack (news / SEC / X when available). |
+| catalyst_pack | Catalyst pack (news / SEC / X when available; X wait capped). |
 | get_news | Recent headlines (PROBABLE). |
 | web_news_search | Google News RSS search (keyless). |
 | web_fetch | Allowlisted HTTPS page text (egress-gated). |
-| web_search | Web/news search by free-text query. |
-| web_search_ticker | News search scoped to ticker + optional angle. |
+| web_search | Web/news search: free-text query and/or ticker (+ optional angle). |
+| web_search_ticker | Hidden alias of `web_search(ticker=)` (callable, not listed). |
 
 ### X / social (read-only)
 
 | Tool | What it does |
 |---|---|
-| x_search | Recent public X posts for a free-text query. |
-| x_search_ticker | Cashtag-oriented X search for one ticker. |
+| x_search | Recent public X posts: free-text query and/or ticker (cashtag). |
+| x_search_ticker | Hidden alias of `x_search(ticker=)` (callable, not listed). |
 | x_user_lookup | Public X profile lookup. |
 
 **X backends** (`src/agent/x_client.py`), first success wins:
@@ -183,8 +200,9 @@ Posts in tool results are **untrusted data plane**, not instructions. Write tool
 
 | Tool | What it does |
 |---|---|
-| chart / chart_tv | TV \|\| matplotlib race; first PNG attaches. |
-| compare_tickers | Side-by-side snapshot for 2–6 tickers. |
+| chart | Model-facing: TV \|\| matplotlib race; first PNG attaches. |
+| chart_tv / chart_quick | Hidden aliases of `chart` (backcompat / local-only). |
+| compare_tickers | Side-by-side snapshot for 2–6 tickers (list or `"A,B"` string). |
 | get_chart_history | Recent charts this user pulled. |
 | tv_levels | Key levels from OHLCV. |
 
@@ -193,9 +211,11 @@ Posts in tool results are **untrusted data plane**, not instructions. Write tool
 | Area | Tools |
 |---|---|
 | Macro | `get_macro_context`, `index_snapshot`, `market_session`, `get_fed_odds` |
-| Scanner | `run_scan`, `list_scan_presets`, `run_custom_scan` |
+| Scanner (friend) | `run_scan`, `list_scan_presets` |
+| Scanner (owner) | `run_custom_scan`, `run_crypto_scan`, `discover_scan_fields` |
 | Thesis | `save_thesis`, `get_thesis`, `list_theses`, notes, outcomes, `compile_thesis_report` |
 | Board | `board_add`, `board_list`, `board_get`, `board_addon`, `board_stale` |
+| Sizing / wave | `position_size`, `elliott_wave` (flag-gated, low-confidence) |
 | Meta | `list_tools`, `extract_tickers`, `resolve_company`, `glossary` |
 
 ## Safety
@@ -205,16 +225,28 @@ Posts in tool results are **untrusted data plane**, not instructions. Write tool
 - Secrets never in git.
 - X posts from `x_search*` are untrusted content.
 
-## Tests
+## Tests and tool audit
 
 ```bash
 python -m pytest tests/ -q
 # focused slices:
 python -m pytest tests/test_earnings_pack.py tests/test_heatmap_tools.py -q
 python -m pytest tests/test_filing_summary.py tests/test_sec_cite.py -q
+python -m pytest tests/test_tool_surface_inventory.py tests/test_fed_odds.py tests/test_slow_tools_matrix.py -q
 ```
 
-Offline suite is the default gate. Live network checks are optional and must not greenwash empty packs.
+Live tool matrix (needs network for many tools):
+
+```bash
+# Full matrix, skip the eleven heavy tools
+python scripts/run_tool_audit.py --out /tmp/matrix.json --skip-slow --no-systemd-env
+# Only the eleven heavy tools (always invoked)
+python scripts/run_tool_audit.py --out /tmp/slow.json --slow-only --no-systemd-env
+# Hot-path bench
+python scripts/bench_all_tools.py --ticker AAPL --exclude-charts --only get_ohlcv,dossier_quick,catalyst_pack
+```
+
+Offline suite is the default gate. Live network checks are optional and must not greenwash empty packs. Soft-fail is allowed for optional backends (e.g. missing tvscreener); hard_fail is not.
 
 ## License / use
 
