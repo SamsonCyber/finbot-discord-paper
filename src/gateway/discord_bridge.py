@@ -581,6 +581,29 @@ class DiscordGatewayBridge:
             reference=message if message.guild else None,
         )
 
+        # Light turns: offer tool/research continue buttons under the reply.
+        followup_n = 0
+        if (
+            result.stage == "agent_ok"
+            and bool(self.config.get("followup_buttons", True))
+        ):
+            try:
+                from src.agent.followup_actions import build_followup_for_text
+                from src.agent.followup_interaction import send_followup_strip
+
+                n_tools = int((result.detail or {}).get("tool_calls") or 0)
+                comps = build_followup_for_text(
+                    pre.agent_text or "",
+                    int(pre.user_id),
+                    tool_count=n_tools,
+                    stage=result.stage,
+                )
+                if comps:
+                    await send_followup_strip(message.channel, comps)
+                    followup_n = len(comps[0].get("components") or [])
+            except Exception as e:
+                log.warning("followup strip failed: %s", e)
+
         chat_emit(
             "turn_complete",
             stage="done",
@@ -592,6 +615,7 @@ class DiscordGatewayBridge:
                 "chunks_sent": sent,
                 "attachments": len(files),
                 "pipeline_stage": result.stage,
+                "followup_buttons": followup_n,
             },
             trace_id=trace_id,
         )
@@ -640,5 +664,28 @@ def register_gateway(bot: discord.Client, config: dict[str, Any] | None = None):
             content = (message.content or "").strip()
             if content.startswith("!") and isinstance(bot, discord_commands.Bot):
                 await bot.process_commands(message)
+
+    # Shared component router: bug report + agent follow-up buttons.
+    # One on_interaction only (discord.py last-writer wins if split).
+    try:
+        from src.agent.followup_interaction import set_bridge
+        from src.agent.bug_interaction import handle_bug_component
+        from src.agent.followup_interaction import handle_followup_component
+
+        set_bridge(bridge)
+
+        @bot.event
+        async def on_interaction(interaction: discord.Interaction) -> None:
+            try:
+                if await handle_bug_component(interaction):
+                    return
+                if await handle_followup_component(interaction):
+                    return
+            except Exception:
+                log.exception("on_interaction component router crashed")
+
+        log.info("component interactions registered (bug + followup)")
+    except Exception as e:
+        log.warning("component interactions not registered: %s", e)
 
     return bridge

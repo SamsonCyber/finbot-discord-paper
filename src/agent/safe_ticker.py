@@ -33,6 +33,9 @@ STOP_TICKERS: frozenset[str] = frozenset(
     {
         "I",
         "A",
+        # Bare "X" is the social platform (Twitter/X), not a free-mint equity.
+        # Real US Steel (or single-letter names) still work via cashtag $X only.
+        "X",
         "GM",
         "GG",
         "GN",
@@ -690,6 +693,9 @@ WORD_TICKERS: frozenset[str] = frozenset(
         "T",  # AT&T
         "C",  # Citigroup
         "U",  # Unity
+        # US Steel — only promoted with force (cashtag $X). Bare "X" still
+        # blocked by allow_single=False on lone/chart paths.
+        "X",
         "DD",  # DuPont
         "NET",  # Cloudflare
         "APP",  # AppLovin
@@ -1029,11 +1035,20 @@ def extract_tickers(text: str, max_n: int = 8) -> list[str]:
     found: list[str] = []
     stop = STOP_TICKERS
 
-    def _push(raw: str, *, phrase: bool = False, force: bool = False) -> bool:
+    def _push(
+        raw: str,
+        *,
+        phrase: bool = False,
+        force: bool = False,
+        allow_single: bool = False,
+    ) -> bool:
         """Append a candidate; return True if max_n reached.
 
         force=True: explicit intent ($cashtag, lone ask, chart/on/earnings phrase).
         Allows WORD_TICKERS (OPEN, ON, AI) through STOP; never hard-stop English.
+
+        allow_single=True: only cashtag path ($F, $T, $X). Bare "X" is the
+        social platform, not United States Steel; bare "C" is options jargon.
         """
         # Company English ("apple", "TESLA") → listed symbol before stop checks
         alias = resolve_company_alias(raw)
@@ -1053,24 +1068,27 @@ def extract_tickers(text: str, max_n: int = 8) -> list[str]:
                 return len(found) >= max_n
         if phrase and not alias and not _ok_phrase_ticker(t, force=force):
             return len(found) >= max_n
-        # Single-letter only via lone whole-message path (handled separately).
-        if len(t) < 2 and not phrase and not force:
+        # Single-letter equities only via $cashtag ($X, $F). Never bare "X"/"C".
+        if len(t) < 2 and not allow_single:
             return len(found) >= max_n
         found.append(t)
         return len(found) >= max_n
 
-    # 1) Cashtags: $NVDA / $OPEN (explicit — force word-tickers through STOP)
+    # 1) Cashtags: $NVDA / $OPEN / $X (explicit — force word-tickers through STOP)
     for m in re.finditer(r"\$([A-Za-z]{1,5})\b", text):
-        if _push(m.group(1), force=True):
+        if _push(m.group(1), force=True, allow_single=True):
             return found[:max_n]
 
     stripped = text.strip()
 
     # 2) Lone whole-message symbol ask: "nvda" / "OPEN" / "open?"
+    #    Single-letter alone ("X", "C") is never a ticker without $.
     lone = re.match(r"^\$?([A-Za-z]{1,5})[.!?,…]*$", stripped)
     if lone:
-        if _push(lone.group(1), force=True):
-            return found[:max_n]
+        raw_lone = lone.group(1)
+        if len(raw_lone) >= 2:
+            if _push(raw_lone, force=True):
+                return found[:max_n]
 
     # 3) Leading first token: "NVDA short interest…" / "OPEN earnings"
     #    Only ALL-CAPS forces word-tickers (lower "open" after "after hours" mask

@@ -35,8 +35,8 @@ VALID_STATUSES = {"open", "acknowledged", "investigating", "auto-fixed", "needs-
 def _sanitize(text: str, max_len: int = 2000) -> str:
     """Strip HTML/script tags and limit length. Prevents XSS."""
     text = text.strip()
-    text = re.sub(r'<[^>]+>', '', text)         # strip HTML tags
-    text = html.escape(text)                      # escape remaining entities
+    text = re.sub(r'<[^>]+>', '', text)  # strip HTML tags
+    # Plain text for Discord/agent consumers (not HTML). Do not html.escape.
     text = re.sub(r'[\x00-\x08\x0b\x0c\x0e-\x1f]', '', text)  # strip control chars
     return text[:max_len]
 

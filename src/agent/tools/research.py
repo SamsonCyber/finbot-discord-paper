@@ -202,11 +202,17 @@ class ResearchToolsMixin:
         url: str = "",
         form: str = "8-K",
         max_chars: int = 12000,
+        focus: str = "",
     ) -> dict[str, Any]:
-        """EDGAR document body (plain text excerpt)."""
+        """EDGAR document body (plain text Item-focused excerpt)."""
         from src.agent.edgar_body import fetch_filing_body, pick_filing_url
 
         raw_url = (url or "").strip()
+        form_u = (form or "8-K").strip()
+        focus_s = (focus or "").strip() or None
+        # Earnings 8-Ks: bias excerpt toward Item 2.02
+        if not focus_s and form_u.upper().startswith("8-K"):
+            focus_s = "2.02"
         if not raw_url:
             t = self._tk(ticker) if ticker else ""
             if not t:
@@ -215,12 +221,12 @@ class ResearchToolsMixin:
                     "as_of": _now_iso(),
                     "error": "provide url or ticker",
                 }
-            listing = self._get_sec_filings(t, limit=15, form_types=form or "")
+            listing = self._get_sec_filings(t, limit=15, form_types=form_u or "")
             if listing.get("error"):
                 return listing
             val = listing.get("value") or {}
             filings = val.get("filings") or []
-            raw_url = pick_filing_url(filings, form_prefix=(form or "8-K")) or ""
+            raw_url = pick_filing_url(filings, form_prefix=(form_u or "8-K")) or ""
             if not raw_url and filings:
                 raw_url = (filings[0].get("url") or "") if isinstance(filings[0], dict) else ""
             if not raw_url:
@@ -230,7 +236,7 @@ class ResearchToolsMixin:
                     {"ticker": t, "filings": filings, "note": "no filing url to fetch"},
                 )
 
-        body = fetch_filing_body(raw_url, max_chars=max_chars)
+        body = fetch_filing_body(raw_url, max_chars=max_chars, focus=focus_s)
         if not body.get("ok"):
             return {
                 "tool": "get_sec_filing_body",

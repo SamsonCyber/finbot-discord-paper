@@ -339,6 +339,78 @@ def ensure_fresh_access_token(
         return out
 
 
+def install_bundle_from_grok_auth(
+    grok_auth: Path | None = None,
+    *,
+    write: bool = True,
+    refresh: bool = True,
+) -> dict[str, Any] | None:
+    """Install SuperGrok OAuth from Grok Build ``~/.grok/auth.json``.
+
+    Grok Build often keeps a live refresh_token after Hermes/CT snapshots
+    have been revoked (``invalid_grant``). Use this as the re-seed path.
+    """
+    path = grok_auth or (Path.home() / ".grok" / "auth.json")
+    if not path.is_file():
+        log.warning("Grok Build auth.json missing: %s", path)
+        return None
+    try:
+        store = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as e:
+        log.error("grok auth.json read failed: %s", e)
+        return None
+    if not isinstance(store, dict):
+        return None
+
+    refresh_tok = ""
+    access = ""
+    client_id = XAI_CLIENT_ID_DEFAULT
+    for _key, val in store.items():
+        if not isinstance(val, dict):
+            continue
+        rt = str(val.get("refresh_token") or "").strip()
+        if not rt:
+            continue
+        refresh_tok = rt
+        access = str(val.get("access_token") or "").strip()
+        client_id = (
+            str(val.get("oidc_client_id") or val.get("client_id") or client_id).strip()
+            or XAI_CLIENT_ID_DEFAULT
+        )
+        break
+    if not refresh_tok:
+        log.error("no refresh_token in Grok Build auth.json")
+        return None
+
+    bundle: dict[str, Any] = {
+        "access_token": access,
+        "refresh_token": refresh_tok,
+        "client_id": client_id,
+        "base_url": "https://api.x.ai/v1",
+        "token_endpoint": XAI_TOKEN_ENDPOINT,
+        "source": "grok_build_auth.json",
+        "installed_at": time.time(),
+    }
+    if refresh:
+        try:
+            updated = refresh_access_token(refresh_tok, client_id=client_id)
+            bundle.update(updated)
+            bundle.pop("last_refresh_error", None)
+            bundle.pop("last_refresh_error_at", None)
+        except Exception as e:
+            log.error("Grok Build refresh failed during install: %s", e)
+            # Still write refresh so a later keep-alive can retry
+            bundle["last_refresh_error"] = str(e)[:300]
+            bundle["last_refresh_error_at"] = time.time()
+    if access and not bundle.get("expires_at"):
+        exp = jwt_exp(str(bundle.get("access_token") or access))
+        if exp:
+            bundle["expires_at"] = exp
+    if write:
+        save_bundle(bundle)
+    return bundle
+
+
 def install_bundle_from_hermes_auth(
     auth_json: Path | None = None,
     *,
