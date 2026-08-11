@@ -1,4 +1,4 @@
-﻿"""Research exec sandbox lived with quarantined backtesting.
+"""Research exec sandbox lived with quarantined backtesting.
 
 Skip entire module: agent0_research is under legacy/backtesting.
 """

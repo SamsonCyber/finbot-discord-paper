@@ -399,19 +399,20 @@ def attachment_roots() -> list[Path]:
             try:
                 roots.append(Path(p).expanduser().resolve())
             except Exception:
+                log.warning("attachment root resolve failed for env entry: %r", p, exc_info=True)
                 continue
     # Default project chart dirs
     try:
         data = (Path(__file__).resolve().parents[2] / "data" / "agent_charts").resolve()
         roots.append(data)
     except Exception:
-        pass
+        log.warning("default agent_charts root resolve failed", exc_info=True)
     try:
         from src.agent.chart_tools import chart_dir
 
         roots.append(chart_dir().resolve())
     except Exception:
-        pass
+        log.warning("chart_dir attachment root resolve failed", exc_info=True)
     # Dedup
     out: list[Path] = []
     seen: set[str] = set()
@@ -510,7 +511,7 @@ def sanitize_agent_output(text: str) -> str:
         if stripped is not None:
             out = stripped
     except Exception:
-        pass
+        log.debug("strip_model_think skipped during sanitize", exc_info=True)
     out = _MD_IMAGE.sub("[image removed]", out)
     out = _HTML_IMG.sub("[image removed]", out)
     out = _URL_EXFIL_QUERY.sub(r"\1[REDACTED]", out)

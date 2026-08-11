@@ -383,7 +383,7 @@ class InboundPipeline:
             try:
                 self.metrics.inc("turns_cancelled")
             except Exception:
-                pass
+                log.exception("metrics.inc turns_cancelled failed")
             chat_emit(
                 "agent_cancelled",
                 stage="agent_cancelled",

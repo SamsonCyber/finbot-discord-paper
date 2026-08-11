@@ -6,8 +6,15 @@
 
 Natural-language **equity research agent**: ask in plain English, it runs tools and answers with grounded market research (price, technicals, fundamentals, SEC, news, X, charts, heatmaps, thesis memory).
 
-Public repo: [SamsonCyber/equity-research-agent](https://github.com/SamsonCyber/equity-research-agent).  
-Paper research only. Not a brokerage. No live order placement.
+## At a glance
+
+| | |
+|--|--|
+| **What** | Natural-language equity research agent with grounded tools (price, technicals, fundamentals, SEC, news, X, charts, heatmaps, thesis memory). |
+| **Who it is for** | Researchers and traders who want plain-English equity packs with tool-backed answers. |
+| **What it is not** | Not a brokerage. No live order placement. Paper research only. |
+
+Public repo: [SamsonCyber/equity-research-agent](https://github.com/SamsonCyber/equity-research-agent).
 
 ## What it does
 

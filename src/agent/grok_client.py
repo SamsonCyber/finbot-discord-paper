@@ -654,7 +654,7 @@ class GrokClient:
                 try:
                     self._http.close()
                 except Exception:
-                    pass
+                    log.debug("httpx client close failed", exc_info=True)
             self._http = None
 
     def chat(
