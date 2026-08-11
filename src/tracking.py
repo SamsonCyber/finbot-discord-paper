@@ -21,14 +21,12 @@ Usage:
     drift = tracker.compute_drift("AAPL", lookback_hours=24)
 """
 
-import sqlite3
-import time
 import json
+import sqlite3
 import threading
-from pathlib import Path
+import time
 from dataclasses import dataclass
-from typing import Dict, List, Optional, Tuple
-
+from pathlib import Path
 
 DB_PATH = Path("data/signal_tracking.db")
 DB_PATH.parent.mkdir(parents=True, exist_ok=True)
@@ -107,7 +105,7 @@ class DriftReport:
     backtest_hit_rate: float
     drift_magnitude: float  # live - backtest (negative = degrading)
     is_alert: bool          # True if drift exceeds threshold
-    per_signal_drift: Dict[str, float]  # per-signal hit rate delta
+    per_signal_drift: dict[str, float]  # per-signal hit rate delta
 
 
 class SignalTracker:
@@ -128,7 +126,7 @@ class SignalTracker:
         symbol: str,
         score: float,
         direction: str,
-        breakdown: Dict[str, float] = None,
+        breakdown: dict[str, float] = None,
         confidence: str = "MEDIUM",
         price: float = None,
     ) -> int:
@@ -222,7 +220,7 @@ class SignalTracker:
     def fill_outcomes_with_prices(
         self,
         symbol: str,
-        price_at_times: Dict[float, float],
+        price_at_times: dict[float, float],
     ):
         """
         Fill outcomes using a map of timestamp → price.
@@ -245,7 +243,7 @@ class SignalTracker:
 
         sorted_times = sorted(price_at_times.keys())
 
-        def _price_at(ts: float) -> Optional[float]:
+        def _price_at(ts: float) -> float | None:
             """Find closest price to a timestamp."""
             if not sorted_times:
                 return None
@@ -379,7 +377,7 @@ class SignalTracker:
 
     def _per_signal_hit_rates(
         self, symbol: str, cutoff: float, horizon: str,
-    ) -> Dict[str, float]:
+    ) -> dict[str, float]:
         """Compute hit rate for each individual signal in breakdown."""
         conn = _get_conn()
         rows = conn.execute(
@@ -389,8 +387,8 @@ class SignalTracker:
             (symbol, cutoff),
         ).fetchall()
 
-        signal_hits: Dict[str, int] = {}
-        signal_total: Dict[str, int] = {}
+        signal_hits: dict[str, int] = {}
+        signal_total: dict[str, int] = {}
 
         for row in rows:
             ret = row['ret']
@@ -418,7 +416,7 @@ class SignalTracker:
 
     def get_recent_predictions(
         self, symbol: str, limit: int = 50,
-    ) -> List[Dict]:
+    ) -> list[dict]:
         """Get recent predictions for display."""
         conn = _get_conn()
         rows = conn.execute(
@@ -430,7 +428,7 @@ class SignalTracker:
         ).fetchall()
         return [dict(r) for r in rows]
 
-    def get_stats(self, symbol: str) -> Dict:
+    def get_stats(self, symbol: str) -> dict:
         """Get summary stats for a symbol."""
         conn = _get_conn()
         row = conn.execute(
@@ -660,8 +658,13 @@ def fill_ensemble_outcomes():
     Fetches current prices and computes whether the prediction was correct.
     Returns number of outcomes filled.
     """
-    import yfinance as yf
     from datetime import datetime
+
+    import yfinance as yf
+
+    import logging
+
+    logger = logging.getLogger(__name__)
 
     conn = _get_conn()
     today = datetime.now().strftime('%Y-%m-%d')
