@@ -51,11 +51,23 @@ user text + active_ticker
 - Optional later: LLM adjudicator behind the same `SubjectResolution` schema
   when rules are ambiguous — still one entry point.
 
+## LLM adjudicator (ambiguous only)
+
+When rules return `scope=none` and discourse is still unclear (`needs_adjudicator`):
+
+1. Call a cheap chat completion (MiniMax/SuperGrok via `GrokClient.simple_chat`).
+2. Parse JSON → same `SubjectResolution` via `parse_adjudicator_payload` + `sanitize_resolution`.
+3. On failure/timeout/bad JSON: fallback `none` (never invent English tickers; never sticky-bind ITS).
+
+Disable with `FINBOT_SUBJECT_ADJUDICATOR=0`. Tests inject via `set_adjudicator_fn`.
+
+High-confidence paths (market screens, `$NVDA`, banter, clear anaphora) **never** call the LLM.
+
 ## Idiot index (legacy approach)
 
 | Cost | What |
 |------|------|
 | High | 450+ STOP words + 24 intent regexes + sticky poison + yfinance on garbage |
-| Floor | Scope check + high-precision extract + sticky bind only on name-level |
+| Floor | Scope check + high-precision extract + sticky bind only on name-level + rare LLM |
 
 Gap = patch churn and Discord incidents (ITS, DIDN, FIRST).
