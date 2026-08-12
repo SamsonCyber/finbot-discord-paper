@@ -24,6 +24,20 @@ from src.gateway.pipeline import InboundPipeline
 log = logging.getLogger("finbot.gateway.discord")
 
 
+def _is_scan_presets_reply(agent_text: str) -> bool:
+    """True when the agent reply is the live scan-presets listing.
+
+    Matches the catalog marker emitted by list_scan_presets so the one-tap
+    preset button strip only renders under that listing, not arbitrary turns.
+    """
+    text = agent_text or ""
+    return (
+        "scan presets i have" in text.lower()
+        or "hit me with a preset name" in text.lower()
+        or ("one-tap presets" in text.lower())
+    )
+
+
 def _bot_was_mentioned(message: discord.Message) -> bool:
     """True only when this bot user is in message.mentions (real @agent)."""
     bot_user = getattr(getattr(message, "guild", None), "me", None)
@@ -604,6 +618,19 @@ class DiscordGatewayBridge:
             except Exception as e:
                 log.warning("followup strip failed: %s", e)
 
+        # Scan-presets reply: render one-tap preset buttons under the listing.
+        if (
+            result.stage == "agent_ok"
+            and pre.agent_text
+            and _is_scan_presets_reply(pre.agent_text)
+        ):
+            try:
+                from src.agent.scan_preset_interaction import send_scan_preset_strip
+
+                await send_scan_preset_strip(message.channel, int(pre.user_id))
+            except Exception as e:
+                log.warning("scan preset strip failed: %s", e)
+
         chat_emit(
             "turn_complete",
             stage="done",
@@ -665,13 +692,18 @@ def register_gateway(bot: discord.Client, config: dict[str, Any] | None = None):
             if content.startswith("!") and isinstance(bot, discord_commands.Bot):
                 await bot.process_commands(message)
 
-    # Shared component router: bug report + agent follow-up buttons.
+    # Shared component router: bug report + agent follow-up + scan preset buttons.
     # One on_interaction only (discord.py last-writer wins if split).
     try:
         from src.agent.bug_interaction import handle_bug_component
         from src.agent.followup_interaction import handle_followup_component, set_bridge
+        from src.agent.scan_preset_interaction import (
+            handle_scan_preset_component,
+            set_scan_preset_bridge,
+        )
 
         set_bridge(bridge)
+        set_scan_preset_bridge(bridge)
 
         @bot.event
         async def on_interaction(interaction: discord.Interaction) -> None:
@@ -680,10 +712,12 @@ def register_gateway(bot: discord.Client, config: dict[str, Any] | None = None):
                     return
                 if await handle_followup_component(interaction):
                     return
+                if await handle_scan_preset_component(interaction):
+                    return
             except Exception:
                 log.exception("on_interaction component router crashed")
 
-        log.info("component interactions registered (bug + followup)")
+        log.info("component interactions registered (bug + followup + scan preset)")
     except Exception as e:
         log.warning("component interactions not registered: %s", e)
 
