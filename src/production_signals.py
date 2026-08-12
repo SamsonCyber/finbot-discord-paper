@@ -16,12 +16,8 @@ Critical: training forward returns stop at tr_e - FWD (no look-ahead).
 Critical: signal normalization uses only data up to training cutoff.
 """
 import logging
-import math
-import os
 import warnings
-from dataclasses import dataclass
 from datetime import datetime
-from typing import Optional
 
 import numpy as np
 
@@ -313,7 +309,7 @@ def normalize_signals_to(sigs, cutoff):
 
 # ── Production forward pass ───────────────────────────────────────────
 
-def generate_signal_for_symbol(sym: str, df, cfg: dict) -> Optional[dict]:
+def generate_signal_for_symbol(sym: str, df, cfg: dict) -> dict | None:
     """
     Generate a single prediction for one symbol using today's data.
 
@@ -383,10 +379,14 @@ def generate_signal_for_symbol(sym: str, df, cfg: dict) -> Optional[dict]:
 
     # VIX filter + conviction + training accuracy (C kernel → NumPy fallback)
     try:
-        from src.wf_kernel_native import compute_conviction_threshold, evaluate_training_window
         from src.wf_kernel import compute_vix_quintile_filter  # VIX filter stays NumPy (small loop)
+        from src.wf_kernel_native import compute_conviction_threshold, evaluate_training_window
     except Exception:
-        from src.wf_kernel import compute_vix_quintile_filter, compute_conviction_threshold, evaluate_training_window
+        from src.wf_kernel import (
+            compute_conviction_threshold,
+            compute_vix_quintile_filter,
+            evaluate_training_window,
+        )
 
     good_vix_q, vix_quintiles = compute_vix_quintile_filter(
         vix_arr, sigs, fwd_ret, sel_names, sel_weights, tr_s, tr_e, train_end)
@@ -536,8 +536,9 @@ def check_earnings_drift(watchlist=None, lookback_days=5) -> list[dict]:
 
     Bernard & Thomas (1989): 85% of large beats lead to continued drift.
     """
-    import yfinance as yf
     from datetime import timedelta
+
+    import yfinance as yf
 
     if watchlist is None:
         watchlist = WATCHLIST

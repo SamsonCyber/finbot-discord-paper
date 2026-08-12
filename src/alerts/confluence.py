@@ -13,10 +13,9 @@ Fires at most once per ticker per hour (cooldown).
 
 import time
 from datetime import datetime, timedelta
-from typing import Dict, Optional
 
 # Module-level cooldown tracker: ticker -> last alert unix timestamp
-_cooldowns: Dict[str, float] = {}
+_cooldowns: dict[str, float] = {}
 
 COOLDOWN_SECONDS = 3600  # 1 hour
 
@@ -224,7 +223,7 @@ def _score_technical(metrics: dict) -> int:
     return 0
 
 
-def _score_social(social: Optional[dict] = None) -> int:
+def _score_social(social: dict | None = None) -> int:
     """Score social category from volume anomaly and sentiment shift.
 
     Bullish: volume anomaly HIGH+ AND sentiment bullish/shifting bullish
@@ -268,8 +267,8 @@ def _score_social(social: Optional[dict] = None) -> int:
 
 
 def _score_fundamental(
-    congress: Optional[list] = None,
-    short_interest: Optional[dict] = None,
+    congress: list | None = None,
+    short_interest: dict | None = None,
 ) -> int:
     """Score fundamental category from congressional trades and short interest.
 
@@ -345,10 +344,10 @@ def _score_fundamental(
 def check_confluence(
     ticker: str,
     metrics: dict,
-    social: Optional[dict] = None,
-    congress: Optional[list] = None,
-    short_interest: Optional[dict] = None,
-) -> Optional[dict]:
+    social: dict | None = None,
+    congress: list | None = None,
+    short_interest: dict | None = None,
+) -> dict | None:
     """Check if multiple independent signal categories are aligning.
 
     Scores all 5 categories and fires if 3+ point in the same direction.

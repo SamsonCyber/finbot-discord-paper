@@ -18,8 +18,6 @@ Usage:
 
 from __future__ import annotations
 
-from typing import Optional
-
 from src.models.confidence import compute_confidence
 from src.models.guidance_text import (
     HEADLINES,
@@ -34,7 +32,7 @@ from src.models.guidance_text import (
 def generate_guidance(
     metrics: dict,
     context: str = "entry",
-    order_size_usd: Optional[float] = None,
+    order_size_usd: float | None = None,
 ) -> dict:
     """Generate structured plain English guidance from market metrics.
 
@@ -103,7 +101,7 @@ def generate_guidance(
     }
 
 
-def get_metric_tooltip(label: str, signal_state: Optional[str] = None) -> dict:
+def get_metric_tooltip(label: str, signal_state: str | None = None) -> dict:
     """Get tooltip content for a MetricsBar metric.
 
     Args:
@@ -272,7 +270,7 @@ def _build_explanation(conf: dict, factors: list[dict], context: str) -> str:
     return "Market signals are mixed — no clear direction. Wait for a clearer setup."
 
 
-def _build_size_guidance(metrics: dict, order_size_usd: Optional[float]) -> str:
+def _build_size_guidance(metrics: dict, order_size_usd: float | None) -> str:
     """Generate order sizing advice based on Kyle's Lambda."""
     kyle = metrics.get("kyle_lambda")
 

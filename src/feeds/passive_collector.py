@@ -127,6 +127,7 @@ def _collector_loop():
         return
 
     from alpaca.data.historical import StockHistoricalDataClient
+
     from src.feeds.market_cache import MarketCache
     from src.feeds.passive_intel import get_intel
 

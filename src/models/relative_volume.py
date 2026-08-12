@@ -11,8 +11,9 @@ Relative Volume — Activity Detector
 Simple but essential context for all other signals.
 """
 
-from dataclasses import dataclass
 from collections import deque
+from dataclasses import dataclass
+
 import numpy as np
 
 

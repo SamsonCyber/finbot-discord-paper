@@ -30,12 +30,10 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
-import os
 import time
 import xml.etree.ElementTree as ET
-from datetime import datetime, timezone
+from collections.abc import Callable
 from pathlib import Path
-from typing import Callable, Optional
 
 import httpx
 
@@ -141,7 +139,7 @@ class InstitutionalTracker:
     def __init__(
         self,
         symbols: list[str],
-        on_change: Optional[Callable[[dict], None]] = None,
+        on_change: Callable[[dict], None] | None = None,
         poll_interval: int = 3600,  # 1 hour (13Fs are quarterly, no rush)
     ):
         self.symbols = [s.upper() for s in symbols][:50]

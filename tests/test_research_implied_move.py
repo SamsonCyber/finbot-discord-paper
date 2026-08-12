@@ -5,11 +5,11 @@ from __future__ import annotations
 from datetime import date, timedelta
 from unittest.mock import patch
 
+from src.agent.tools.market import MarketToolsMixin
 from src.analysis.earnings_pack import (
     assemble_earnings_pack,
     research_expected_move_block,
 )
-from src.agent.tools.market import MarketToolsMixin
 
 
 class _Harness(MarketToolsMixin):

@@ -25,9 +25,10 @@ from __future__ import annotations
 import asyncio
 import logging
 import time
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
-from datetime import datetime, time as dtime
-from typing import Awaitable, Callable, Optional
+from datetime import datetime
+from datetime import time as dtime
 from zoneinfo import ZoneInfo
 
 from src.discord.config import REALTIME_SCANNER_CONFIG as CFG
@@ -134,8 +135,8 @@ _TIER_RANK = {"": -1, "low": 0, "medium": 1, "high": 2}
 class RealtimeScanner:
     """Continuous intraday scanner. Start once; runs until stop()."""
 
-    def __init__(self, on_alert: Optional[AlertCallback] = None,
-                 config: Optional[dict] = None):
+    def __init__(self, on_alert: AlertCallback | None = None,
+                 config: dict | None = None):
         self.cfg = {**CFG, **(config or {})}
         self.on_alert = on_alert
         self._running = False
@@ -729,11 +730,28 @@ class RealtimeScanner:
 
 
 __all__ = [
-    "RealtimeScanner", "TickerState",
-    "RVOL_SPIKE", "BREAKOUT", "GAP_AND_GO", "MOMENTUM_ACCEL",
-    "OPTIONS_FLOW", "UW_FLOW", "INSIDER_BUY", "CONGRESS", "DARK_POOL",
-    "OVERSOLD_RECLAIM", "FIRST_LEG_RECOVERY", "QULLA_PULLBACK", "EPISODIC_PIVOT",
-    "VCP_BREAKOUT", "HIGH_52W_BREAKOUT", "FLOW_ACCUMULATION", "SQUEEZE_SETUP",
-    "STEALTH_ACCUMULATION", "BREAKOUT_FAMILY", "FLOW_TYPES", "OVERLAY_TYPES",
+    "BREAKOUT",
+    "BREAKOUT_FAMILY",
+    "CONGRESS",
+    "DARK_POOL",
+    "EPISODIC_PIVOT",
+    "FIRST_LEG_RECOVERY",
+    "FLOW_ACCUMULATION",
+    "FLOW_TYPES",
+    "GAP_AND_GO",
+    "HIGH_52W_BREAKOUT",
+    "INSIDER_BUY",
+    "MOMENTUM_ACCEL",
+    "OPTIONS_FLOW",
+    "OVERLAY_TYPES",
+    "OVERSOLD_RECLAIM",
+    "QULLA_PULLBACK",
+    "RVOL_SPIKE",
     "SCAN_FIELDS",
+    "SQUEEZE_SETUP",
+    "STEALTH_ACCUMULATION",
+    "UW_FLOW",
+    "VCP_BREAKOUT",
+    "RealtimeScanner",
+    "TickerState",
 ]

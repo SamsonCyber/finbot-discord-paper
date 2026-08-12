@@ -13,11 +13,10 @@ Specific signals:
 """
 
 import time
-import numpy as np
-from typing import Dict, List, Optional
-from dataclasses import dataclass, field, asdict
 from collections import deque
+from dataclasses import asdict, dataclass, field
 
+import numpy as np
 
 # Macro symbols and their graph node mappings
 MACRO_TICKERS = {
@@ -127,7 +126,7 @@ class MacroRegimeSignal:
     signal: str  # 'RISK_ON', 'RISK_OFF', 'NEUTRAL', 'WARNING'
     description: str
     severity: int  # 0-10
-    details: Dict = field(default_factory=dict)
+    details: dict = field(default_factory=dict)
 
 
 # Additional tickers for regime signal computation
@@ -150,25 +149,25 @@ class MacroRegimeTracker:
     SIGNIFICANT_THRESHOLD = 1.5  # % change to trigger cascade analysis
 
     def __init__(self):
-        self.node_states: Dict[str, MacroNodeState] = {}
-        self.cascade_alerts: List[CascadeAlert] = []
-        self.predictive_signals: List[PredictiveSignal] = []
-        self.sector_data: Dict[str, float] = {}
-        self.commodity_data: List[Dict] = []
-        self.futures_data: List[Dict] = []
-        self._price_history: Dict[str, deque] = {}
+        self.node_states: dict[str, MacroNodeState] = {}
+        self.cascade_alerts: list[CascadeAlert] = []
+        self.predictive_signals: list[PredictiveSignal] = []
+        self.sector_data: dict[str, float] = {}
+        self.commodity_data: list[dict] = []
+        self.futures_data: list[dict] = []
+        self._price_history: dict[str, deque] = {}
         self._last_update = 0
 
         # News intelligence
-        self.news_events: List[Dict] = []
+        self.news_events: list[dict] = []
         self._news_engine = None
 
         # Regime signals
-        self.regime_signals: List[MacroRegimeSignal] = []
-        self._regime_data: Dict[str, any] = {}  # cached regime ticker data
+        self.regime_signals: list[MacroRegimeSignal] = []
+        self._regime_data: dict[str, any] = {}  # cached regime ticker data
         self._sector_daily_data = None  # cached 1y daily sector data for breadth/hindenburg
 
-    def update(self) -> Dict:
+    def update(self) -> dict:
         """
         Fetch latest data and compute all signals.
         Returns full state dict for API/WebSocket.
@@ -557,8 +556,9 @@ class MacroRegimeTracker:
 
                     # Log cascade predictions for validation
                     try:
-                        from src.feeds.passive_intel import get_intel
                         from dataclasses import asdict
+
+                        from src.feeds.passive_intel import get_intel
                         intel = get_intel()
                         intel.log_cascade(
                             source_node=node_id,
@@ -647,7 +647,7 @@ class MacroRegimeTracker:
         except Exception:
             pass
 
-    def compute_regime_signals(self) -> List[MacroRegimeSignal]:
+    def compute_regime_signals(self) -> list[MacroRegimeSignal]:
         """Compute all macro regime signals. Called during update()."""
         signals = []
         signals.append(self._compute_vix_term_structure())
@@ -662,7 +662,7 @@ class MacroRegimeTracker:
             filtered.append(overall)
         return filtered
 
-    def _compute_vix_term_structure(self) -> Optional[MacroRegimeSignal]:
+    def _compute_vix_term_structure(self) -> MacroRegimeSignal | None:
         """
         VIX / VIX3M ratio.
         < 0.9: Contango (normal, calm) -> RISK_ON
@@ -705,7 +705,7 @@ class MacroRegimeTracker:
             details={'vix': round(vix, 2), 'vix3m': round(vix3m, 2), 'ratio': round(ratio, 3)},
         )
 
-    def _compute_yield_curve(self) -> Optional[MacroRegimeSignal]:
+    def _compute_yield_curve(self) -> MacroRegimeSignal | None:
         """
         10Y - 3M Treasury spread.
         > 1.0%: Normal (economy healthy) -> RISK_ON
@@ -746,7 +746,7 @@ class MacroRegimeTracker:
                      'spread': round(spread, 3)},
         )
 
-    def _compute_credit_spread(self) -> Optional[MacroRegimeSignal]:
+    def _compute_credit_spread(self) -> MacroRegimeSignal | None:
         """
         HYG/LQD ratio (high yield vs investment grade).
         Track 20-day change in ratio:
@@ -809,7 +809,7 @@ class MacroRegimeTracker:
                      'change_20d_pct': round(change_pct, 2)},
         )
 
-    def _compute_hindenburg_omen(self) -> Optional[MacroRegimeSignal]:
+    def _compute_hindenburg_omen(self) -> MacroRegimeSignal | None:
         """
         Hindenburg Omen: simultaneously high new 52-week highs AND lows.
         Simplified version using sector ETFs.
@@ -872,7 +872,7 @@ class MacroRegimeTracker:
                      'total_sectors': total_sectors, 'triggered': triggered},
         )
 
-    def _compute_market_breadth(self) -> Optional[MacroRegimeSignal]:
+    def _compute_market_breadth(self) -> MacroRegimeSignal | None:
         """
         Market breadth: what % of sector ETFs are above their 50-day SMA.
         > 70%: Strong breadth -> RISK_ON
@@ -929,7 +929,7 @@ class MacroRegimeTracker:
                      'breadth_pct': round(breadth_pct, 1)},
         )
 
-    def _compute_overall_regime(self, signals: List[MacroRegimeSignal]) -> Optional[MacroRegimeSignal]:
+    def _compute_overall_regime(self, signals: list[MacroRegimeSignal]) -> MacroRegimeSignal | None:
         """
         Aggregate all regime signals into one overall regime.
         Count RISK_ON vs RISK_OFF vs WARNING signals and determine overall stance.
@@ -969,11 +969,11 @@ class MacroRegimeTracker:
                      'neutral': neutral, 'risk_score': round(risk_score, 2)},
         )
 
-    def get_regime_signals(self) -> List[Dict]:
+    def get_regime_signals(self) -> list[dict]:
         """Return regime signals as list of dicts, suitable for API response."""
         return [asdict(s) for s in self.regime_signals]
 
-    def to_dict(self) -> Dict:
+    def to_dict(self) -> dict:
         """Serialize full state for API."""
         return {
             'nodes': {k: asdict(v) for k, v in self.node_states.items()},

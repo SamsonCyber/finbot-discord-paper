@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from src.agent.x_client import format_posts_for_discord, _attach_display_fields
+from src.agent.x_client import _attach_display_fields, format_posts_for_discord
 
 
 def test_format_posts_includes_status_urls() -> None:

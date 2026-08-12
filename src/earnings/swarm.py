@@ -14,10 +14,10 @@ Price outlook combines three layers:
 
 import json
 import time
-import numpy as np
+from dataclasses import asdict, dataclass
 from pathlib import Path
-from typing import Dict, List, Optional
-from dataclasses import dataclass, field, asdict
+
+import numpy as np
 
 DATA_DIR = Path("data/earnings_predictions")
 DATA_DIR.mkdir(parents=True, exist_ok=True)
@@ -47,7 +47,7 @@ class EarningsConsensus:
     consensus_call: str      # majority vote weighted by confidence
     consensus_confidence: float
     agreement: float         # 0-1 how much the group agrees
-    predictions: List[Dict]
+    predictions: list[dict]
 
 
 def _event_path(ticker: str, date: str) -> Path:
@@ -55,7 +55,7 @@ def _event_path(ticker: str, date: str) -> Path:
     return DATA_DIR / f"{safe_ticker(ticker)}_{date}.json"
 
 
-def _load_event(ticker: str, date: str) -> List[dict]:
+def _load_event(ticker: str, date: str) -> list[dict]:
     path = _event_path(ticker, date)
     if path.exists():
         try:
@@ -65,7 +65,7 @@ def _load_event(ticker: str, date: str) -> List[dict]:
     return []
 
 
-def _save_event(ticker: str, date: str, predictions: List[dict]):
+def _save_event(ticker: str, date: str, predictions: list[dict]):
     path = _event_path(ticker, date)
     path.write_text(json.dumps(predictions, indent=2))
 
@@ -175,7 +175,7 @@ def score_predictions(ticker: str, earnings_date: str,
     return scored
 
 
-def get_historical_accuracy(ticker: str) -> Dict:
+def get_historical_accuracy(ticker: str) -> dict:
     """
     Look at past earnings predictions for this ticker.
     Returns stats on group accuracy.
@@ -229,7 +229,7 @@ class PriceOutlook:
     technical_direction: str
     technical_weight: float
     technical_detail: str
-    technical_signals: Dict
+    technical_signals: dict
 
     # Meta
     reasoning: str
@@ -429,7 +429,7 @@ def get_price_outlook(ticker: str, earnings_date: str) -> PriceOutlook:
                 parts.append(f"Volume {vol_ratio:.1f}x avg")
             tech_detail = ". ".join(parts) if parts else "Neutral technicals"
 
-    except Exception as e:
+    except Exception:
         tech_weight = 0.1
         tech_detail = "Limited technical data"
 

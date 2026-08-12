@@ -133,7 +133,9 @@ def test_factory_required_skills_are_registered(registry: ToolRegistry):
     missing = [t for t in REQUIRED_SKILL_TOOLS if t not in names]
     assert not missing, f"factory required skills missing from registry: {missing}"
     assert "chart" in names
-    assert "chart_tv" in names
+    # chart_tv is SURFACE_HIDDEN alias: callable, not listed on model surface
+    assert "chart_tv" in registry._handlers
+    assert "chart_tv" not in names
 
 
 def test_every_owner_tool_call_returns_dict(

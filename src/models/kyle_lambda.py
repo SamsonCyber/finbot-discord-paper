@@ -15,8 +15,9 @@ For equities: we classify trades as buys/sells using the Lee-Ready
 algorithm (compare trade price to midpoint of prevailing quotes).
 """
 
-import numpy as np
 from dataclasses import dataclass
+
+import numpy as np
 
 # Lazy scipy import — scipy.stats can hang on some Windows systems
 _linregress = None

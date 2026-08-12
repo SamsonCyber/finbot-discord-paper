@@ -19,7 +19,6 @@ Usage:
 from __future__ import annotations
 
 import logging
-from typing import Optional
 
 import numpy as np
 
@@ -30,14 +29,14 @@ RISK_FREE_RATE = 0.05
 BENCHMARK = "SPY"
 
 
-def _fetch_history(symbols: list[str], period: str) -> dict[str, Optional[np.ndarray]]:
+def _fetch_history(symbols: list[str], period: str) -> dict[str, np.ndarray | None]:
     """Fetch adjusted close prices for symbols. Returns {symbol: array_of_closes}.
 
     Runs synchronously (caller should wrap in asyncio.to_thread if needed).
     """
     import yfinance as yf
 
-    results: dict[str, Optional[np.ndarray]] = {}
+    results: dict[str, np.ndarray | None] = {}
     for sym in symbols:
         try:
             ticker = yf.Ticker(sym)

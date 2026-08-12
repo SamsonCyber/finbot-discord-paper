@@ -2,17 +2,15 @@
 
 from __future__ import annotations
 
-import os
-
 import pytest
 
+from src.agent.tools.registry import ToolRegistry
 from src.analysis.elliott_wave import (
     CONFIDENCE_LABEL,
     detect_elliott,
     elliott_enabled,
     score_impulse_five_points,
 )
-from src.agent.tools.registry import ToolRegistry
 
 
 def test_flag_default_off(monkeypatch):

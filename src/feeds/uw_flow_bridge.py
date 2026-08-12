@@ -21,7 +21,6 @@ from __future__ import annotations
 
 import logging
 import re
-from typing import Optional
 
 log = logging.getLogger("raven.uw_bridge")
 
@@ -96,7 +95,7 @@ def embed_to_dict(embed) -> dict:
     }
 
 
-def parse_uw_embed(embed: dict) -> Optional[dict]:
+def parse_uw_embed(embed: dict) -> dict | None:
     """Parse a UW flow embed (plain dict) into a normalized flow event, or None.
 
     Returns a dict shaped for RealtimeScanner.ingest_flow():
@@ -263,4 +262,4 @@ class UWFlowBridge:
         return n
 
 
-__all__ = ["parse_uw_embed", "parse_uw_message", "embed_to_dict", "UWFlowBridge"]
+__all__ = ["UWFlowBridge", "embed_to_dict", "parse_uw_embed", "parse_uw_message"]

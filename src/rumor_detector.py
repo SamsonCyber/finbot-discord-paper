@@ -15,8 +15,6 @@ Two layers:
 
 import re
 from datetime import datetime, timezone
-from typing import Optional
-
 
 # ═══════════════════════════════════════════════════════
 #  RUMOR DETECTION PATTERNS

@@ -11,10 +11,8 @@ Usage:
     rows = add_relative_performance(scan_rows) # adds iwm_relative_change field
 """
 from collections import defaultdict
-from typing import Optional
 
 from tradingview_screener import Query, col
-
 
 # Sector mapping via TradingView screener field
 # We'll fetch sector info for each ticker in the scan results
@@ -37,7 +35,7 @@ def _fetch_sectors(tickers: list) -> dict:
         return {}
 
 
-def _fetch_iwm_change() -> Optional[float]:
+def _fetch_iwm_change() -> float | None:
     """Fetch IWM (Russell 2000 ETF) daily change %."""
     try:
         count, df = (

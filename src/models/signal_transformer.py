@@ -22,9 +22,8 @@ Usage in engine.py:
 from __future__ import annotations
 
 import logging
-from pathlib import Path
 from collections import deque
-from typing import Optional
+from pathlib import Path
 
 import numpy as np
 
@@ -77,7 +76,7 @@ class TransformerSignal:
 
     @classmethod
     def load(cls, path: str = None, horizon: int = 5,
-             confidence_threshold: float = 0.0) -> "TransformerSignal":
+             confidence_threshold: float = 0.0) -> TransformerSignal:
         """Load a saved model + normalization stats."""
         if not HAS_TORCH:
             log.warning("PyTorch not available, transformer signal disabled")

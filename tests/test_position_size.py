@@ -4,12 +4,12 @@ from __future__ import annotations
 
 import pytest
 
+from src.agent.tools.registry import ToolRegistry
 from src.analysis.position_size import (
     compute_position_size,
     compute_position_size_from_levels,
     resolve_invalidation_from_levels,
 )
-from src.agent.tools.registry import ToolRegistry
 
 
 def test_compute_position_size_arithmetic():

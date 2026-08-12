@@ -15,8 +15,6 @@ This is NOT a social feed — it's a synthesis layer.
 
 import re
 from datetime import datetime, timezone
-from typing import Optional
-
 
 # ─── Noise Filters ───
 
@@ -276,7 +274,7 @@ def generate_intelligence_brief(ticker: str, raw_data: dict) -> dict:
         if bull_pct > 80:
             narrative_parts.append(f"Crowded trade warning — {bull_pct:.0f}% bullish consensus")
         elif bull_pct < 20:
-            narrative_parts.append(f"Extreme bearish sentiment — potential contrarian buy signal")
+            narrative_parts.append("Extreme bearish sentiment — potential contrarian buy signal")
 
     narrative = ". ".join(narrative_parts) + "."
 

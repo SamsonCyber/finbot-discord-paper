@@ -17,16 +17,17 @@ Usage:
 
 from __future__ import annotations
 
-import time
+# Direct file imports — bypass src.models.__init__.py which imports the
+# entire model zoo (Hawkes, GEX, Almgren-Chriss, etc.) and blocks for ~30s.
+import importlib.util
+import os
+import sys
 from collections import deque
-from dataclasses import dataclass, field
-from typing import Optional
+from dataclasses import dataclass
 
 import numpy as np
 
-# Direct file imports — bypass src.models.__init__.py which imports the
-# entire model zoo (Hawkes, GEX, Almgren-Chriss, etc.) and blocks for ~30s.
-import importlib.util, sys, os
+
 def _direct_import(filepath, module_name):
     """Import a .py file directly without triggering package __init__.py."""
     if module_name in sys.modules:
@@ -139,7 +140,12 @@ class BarEngine:
         BAR_WEAK = {'vpin', 'order_flow'}  # synthetic from bars, ~90% neutral
         BAR_WEAK_CAP = 0.10  # max weight for weak metrics after normalization
         try:
-            from src.backtesting.optimized_weights import PER_SYMBOL, CONSENSUS_WEIGHTS, get_strategy, get_filters
+            from src.backtesting.optimized_weights import (
+                CONSENSUS_WEIGHTS,
+                PER_SYMBOL,
+                get_filters,
+                get_strategy,
+            )
             # Use direct dict lookup — avoids the heavy get_weights() chain
             # (community ensemble, calibration, research file loading)
             profile = PER_SYMBOL.get(self.symbol)

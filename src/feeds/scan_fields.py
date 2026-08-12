@@ -277,7 +277,7 @@ def run_crypto_movers(*, limit: int = 15, min_change_pct: float | None = None) -
         "ok": True,
         "asset": "crypto",
         "rows": rows,
-        "total_matches": int(len(df)),
+        "total_matches": len(df),
         "returned": len(rows),
         "source": "tvscreener",
         "preset": "crypto_movers",

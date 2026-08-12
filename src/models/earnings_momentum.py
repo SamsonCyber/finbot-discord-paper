@@ -19,8 +19,8 @@ pre-earnings alerting. This module handles the POST-earnings signal.
 """
 
 import time
-from dataclasses import dataclass
 from collections import deque
+from dataclasses import dataclass
 
 
 @dataclass

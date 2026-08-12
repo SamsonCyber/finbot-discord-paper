@@ -13,6 +13,11 @@ import discord
 log = logging.getLogger("raven.discord.commands")
 
 import src.discord.commands_support as _sup
+from src.analysis.orchestrator import (
+    AnalysisOrchestrator,
+    format_report_discord,
+    format_report_markdown,
+)
 
 from . import feeds
 
@@ -39,11 +44,6 @@ from .commands_support import (
     _run_engine,
     daily_setup_pipeline,
     recap_morning_picks,
-)
-from src.analysis.orchestrator import (
-    AnalysisOrchestrator,
-    format_report_discord,
-    format_report_markdown,
 )
 from .config import (
     BOT_FOOTER,

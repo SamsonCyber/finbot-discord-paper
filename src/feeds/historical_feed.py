@@ -33,10 +33,8 @@ Usage:
 from __future__ import annotations
 
 import os
-import time
+from dataclasses import dataclass
 from datetime import datetime, timedelta
-from dataclasses import dataclass, field
-from typing import Optional, List
 
 import numpy as np
 
@@ -114,7 +112,7 @@ class HistoricalFeed(DataFeed):
         self._index = 0
         return len(self._ticks)
 
-    def next_tick(self) -> Optional[MarketTick]:
+    def next_tick(self) -> MarketTick | None:
         if not self._loaded:
             self.load()
 

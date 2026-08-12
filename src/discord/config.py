@@ -74,7 +74,7 @@ def _chart_token_file() -> Path:
 
 
 CHART_SERVICE_TOKEN_FILE = _chart_token_file()
-# TV hard capture (set_symbol + layout + zoom + gate retries) often lands
+# TV hard capture (set_symbol + layout + gate retries) often lands
 # 30–90s. 12s forced matplotlib; 50s still killed slow but healthy runs.
 # Default 120s — only genuine errors should fail the chart path.
 CHART_SERVICE_TIMEOUT = int(_os.environ.get("RAVEN_CHART_TIMEOUT", "120"))

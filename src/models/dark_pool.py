@@ -11,10 +11,10 @@ to the consolidated tape. Detecting them gives insight into
 where institutions are building positions.
 """
 
-import numpy as np
-from dataclasses import dataclass, field
-from typing import List
 from collections import deque
+from dataclasses import dataclass
+
+import numpy as np
 
 
 @dataclass
@@ -28,11 +28,11 @@ class LargePrint:
 
 @dataclass
 class DarkPoolReading:
-    large_prints: List[LargePrint]
+    large_prints: list[LargePrint]
     total_large_volume: float
     large_print_count: int
     dominant_side: str       # "BUY" / "SELL" / "MIXED"
-    institutional_levels: List[float]  # price levels with clustered prints
+    institutional_levels: list[float]  # price levels with clustered prints
     alert: bool              # unusual activity detected
 
 
@@ -46,7 +46,7 @@ class DarkPoolTracker:
         self.size_threshold = size_threshold
         self.cluster_distance = cluster_distance
         self._trade_sizes: deque = deque(maxlen=window_size)
-        self._large_prints: List[LargePrint] = []
+        self._large_prints: list[LargePrint] = []
         self._last = DarkPoolReading([], 0, 0, "MIXED", [], False)
 
     def add_trade(self, timestamp: float, price: float, size: float, is_buy: bool):

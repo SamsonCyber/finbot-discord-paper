@@ -11,9 +11,7 @@ This is backed by decades of microstructure research and is the single
 most predictive feature for short-term price direction in equities.
 """
 
-import numpy as np
 from dataclasses import dataclass
-from collections import deque
 
 
 @dataclass

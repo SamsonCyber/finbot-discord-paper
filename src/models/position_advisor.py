@@ -17,7 +17,6 @@ detection, not spread capture.
 
 import time
 from dataclasses import dataclass, field
-from typing import List, Optional, Dict
 from enum import Enum
 
 
@@ -93,13 +92,13 @@ class PositionAdvice:
     regime_detail: str = ""
 
     # Alarms
-    alarms: List[dict] = field(default_factory=list)
-    alarm_count_by_severity: Dict[str, int] = field(default_factory=dict)
+    alarms: list[dict] = field(default_factory=list)
+    alarm_count_by_severity: dict[str, int] = field(default_factory=dict)
 
     # Action details
     headline: str = ""        # One-line summary
     reasoning: str = ""       # Why this recommendation
-    levels: Dict[str, float] = field(default_factory=dict)  # Key price levels
+    levels: dict[str, float] = field(default_factory=dict)  # Key price levels
 
     # Reassessment
     next_check_trigger: str = ""  # What would change this advice
@@ -130,10 +129,10 @@ class PositionAdvice:
 def evaluate_position(
     position: PositionContext,
     signals: dict,
-    vol_profile: Optional[dict] = None,
-    social: Optional[dict] = None,
-    congress: Optional[list] = None,
-    earnings_days: Optional[int] = None,
+    vol_profile: dict | None = None,
+    social: dict | None = None,
+    congress: list | None = None,
+    earnings_days: int | None = None,
 ) -> PositionAdvice:
     """
     Evaluate a position and produce actionable advice.
@@ -150,7 +149,7 @@ def evaluate_position(
         earnings_days: Days until next earnings
     """
     symbol = position.symbol
-    alarms: List[Alarm] = []
+    alarms: list[Alarm] = []
 
     # Default values for missing signals
     vpin = signals.get("vpin", 0.3)

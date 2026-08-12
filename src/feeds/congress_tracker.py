@@ -24,9 +24,8 @@ import hashlib
 import logging
 import os
 import time
-from datetime import datetime, timezone
+from collections.abc import Callable
 from pathlib import Path
-from typing import Callable, Optional
 
 import httpx
 
@@ -60,7 +59,7 @@ def _is_new_trade(key: str) -> bool:
 
 # ── API key loading ───────────────────────────────────────────────────
 
-def _load_quiver_key() -> Optional[str]:
+def _load_quiver_key() -> str | None:
     """Load QuiverQuant API key from env or secrets file."""
     key = os.environ.get("QUIVERQUANT_API_KEY", "").strip()
     if key:
@@ -86,7 +85,7 @@ class CongressTracker:
     def __init__(
         self,
         symbols: list[str],
-        on_trade: Optional[Callable[[dict], None]] = None,
+        on_trade: Callable[[dict], None] | None = None,
         poll_interval: int = 600,  # 10 minutes — conservative for 100 req/day limit
     ):
         self.symbols = {s.upper() for s in symbols}
@@ -94,7 +93,7 @@ class CongressTracker:
         self.poll_interval = poll_interval
         self._running = False
         self._client: httpx.AsyncClient | None = None
-        self._quiver_key: Optional[str] = None
+        self._quiver_key: str | None = None
         self._quiver_available = True   # flips False on auth failure
         self._capitol_available = True  # flips False on persistent errors
         self._consecutive_errors = 0

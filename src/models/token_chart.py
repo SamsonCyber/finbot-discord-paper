@@ -31,9 +31,8 @@ import logging
 import os
 import pickle
 from collections import defaultdict
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from pathlib import Path
-from typing import Optional
 
 import numpy as np
 
@@ -447,12 +446,12 @@ class TokenAnalysis:
     token_ids: list[int]
     token_names: list[str]
     transition: TransitionStats
-    pattern_match: Optional[str] = None   # named pattern if detected
+    pattern_match: str | None = None   # named pattern if detected
     signal_quality: str = "SILENT"        # SILENT / LOW / MEDIUM / HIGH
-    streak: Optional[dict] = None         # {direction, length, strength}
-    momentum_context: Optional[str] = None  # 3-bar momentum overlay
-    regime_bias: Optional[dict] = None    # R3: multi-bar (5-bar) directional regime prediction
-    transformer_pred: Optional[dict] = None  # R7: transformer next-token prediction (if model available)
+    streak: dict | None = None         # {direction, length, strength}
+    momentum_context: str | None = None  # 3-bar momentum overlay
+    regime_bias: dict | None = None    # R3: multi-bar (5-bar) directional regime prediction
+    transformer_pred: dict | None = None  # R7: transformer next-token prediction (if model available)
 
 
 class CandleTokenizer:
@@ -484,7 +483,7 @@ class CandleTokenizer:
         transition: TransitionMatrix,
         k: int,
         body_threshold: float = 0.4,
-        metadata: Optional[dict] = None,
+        metadata: dict | None = None,
     ):
         self.centroids = centroids
         self.token_names = token_names
@@ -507,7 +506,7 @@ class CandleTokenizer:
         k: int = 50,
         body_threshold: float = 0.4,
         seed: int = 42,
-    ) -> "CandleTokenizer":
+    ) -> CandleTokenizer:
         """Fit tokenizer on historical OHLCV data.
 
         Args:
@@ -685,7 +684,7 @@ class CandleTokenizer:
             transformer_pred=tf_pred,
         )
 
-    def _transformer_predict(self, recent_tokens: list[int]) -> Optional[dict]:
+    def _transformer_predict(self, recent_tokens: list[int]) -> dict | None:
         """Get transformer next-token prediction if model is available.
 
         Lazy-loads the trained transformer on first call.
@@ -744,8 +743,8 @@ class CandleTokenizer:
     def _compute_signal_quality(
         self,
         transition: TransitionStats,
-        pattern: Optional[str],
-        streak: Optional[dict],
+        pattern: str | None,
+        streak: dict | None,
     ) -> str:
         """Gate signal quality — only speak when we have edge.
 
@@ -788,7 +787,7 @@ class CandleTokenizer:
 
         return "SILENT"
 
-    def _analyze_streak(self, recent_tokens: list[int]) -> Optional[dict]:
+    def _analyze_streak(self, recent_tokens: list[int]) -> dict | None:
         """Analyze consecutive same-direction token streaks.
 
         Consecutive bullish/bearish tokens are a stronger signal than isolated
@@ -830,7 +829,7 @@ class CandleTokenizer:
             "strength": strength,
         }
 
-    def _momentum_context(self, closes: np.ndarray) -> Optional[str]:
+    def _momentum_context(self, closes: np.ndarray) -> str | None:
         """3-bar and 5-bar momentum overlay.
 
         Complements the single-candle token with short-term price momentum.
@@ -853,7 +852,7 @@ class CandleTokenizer:
         else:
             return "FLAT"
 
-    def _regime_prediction(self, transition: TransitionStats) -> Optional[dict]:
+    def _regime_prediction(self, transition: TransitionStats) -> dict | None:
         """Predict 5-bar regime from token transition statistics.
 
         R3 auto-research finding: candle tokens predict REGIME (5-8 bar horizon)
@@ -891,7 +890,7 @@ class CandleTokenizer:
             ),
         }
 
-    def _detect_pattern(self, recent_tokens: list[int]) -> Optional[str]:
+    def _detect_pattern(self, recent_tokens: list[int]) -> str | None:
         """Detect named multi-candle patterns from token sequence.
 
         Looks for structural patterns based on the token classification
@@ -937,7 +936,7 @@ class CandleTokenizer:
 
         return None
 
-    def save(self, path: Optional[Path] = None) -> Path:
+    def save(self, path: Path | None = None) -> Path:
         """Persist fitted tokenizer to disk."""
         if path is None:
             path = _MODEL_DIR / "candle_tokenizer.pkl"
@@ -964,7 +963,7 @@ class CandleTokenizer:
         return path
 
     @classmethod
-    def load(cls, path: Optional[Path] = None) -> Optional["CandleTokenizer"]:
+    def load(cls, path: Path | None = None) -> CandleTokenizer | None:
         """Load a fitted tokenizer from disk. Returns None if not found."""
         if path is None:
             path = _MODEL_DIR / "candle_tokenizer.pkl"
@@ -1022,7 +1021,7 @@ class CandleTokenizer:
         symbols: list[str] = None,
         period: str = "2y",
         interval: str = "1d",
-    ) -> "CandleTokenizer":
+    ) -> CandleTokenizer:
         """Load from disk or auto-fit on historical data.
 
         Defaults tuned by 4 rounds of walk-forward auto-research:
@@ -1087,10 +1086,10 @@ class CandleTokenizer:
 
 def analyze_bars(
     bars: list[dict],
-    tokenizer: Optional[CandleTokenizer] = None,
+    tokenizer: CandleTokenizer | None = None,
     use_paa: bool = True,
     paa_window: int = 2,
-) -> Optional[TokenAnalysis]:
+) -> TokenAnalysis | None:
     """Analyze a list of OHLCV bar dicts (as used by ChartAgent).
 
     R5 finding: PAA(2) pre-smoothing improved HR by +11.5pp on SPY (59.4% vs 47.9%).
@@ -1200,7 +1199,7 @@ def token_sequence_entropy(token_ids: list[int], k: int) -> float:
 
 
 def transition_surprise(
-    transition_stats: "TransitionStats",
+    transition_stats: TransitionStats,
     actual_token_class: str,
 ) -> float:
     """Surprise score (negative log probability) of an observed transition.
@@ -1275,7 +1274,7 @@ class HMMRegimeDetector:
         self.stds = None     # emission stds per state
         self._fitted = False
 
-    def fit(self, returns: np.ndarray) -> "HMMRegimeDetector":
+    def fit(self, returns: np.ndarray) -> HMMRegimeDetector:
         """Fit HMM on return series using simplified EM.
 
         Args:

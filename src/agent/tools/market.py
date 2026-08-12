@@ -806,7 +806,7 @@ class MarketToolsMixin:
                     "bull ",
                 )
             )
-            name_hit = bool(q and (q in blob or q_compact and q_compact in blob_c))
+            name_hit = bool(q and (q in blob or (q_compact and q_compact in blob_c)))
             # Exact symbol match boost
             sym = str(item.get("symbol") or "").upper()
             exact_sym = sym == (query or "").strip().upper()

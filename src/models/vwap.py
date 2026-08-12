@@ -13,9 +13,9 @@ Touch of VWAP → often acts as support/resistance
 Also computes ±1σ and ±2σ VWAP bands.
 """
 
-import numpy as np
 from dataclasses import dataclass
-from collections import deque
+
+import numpy as np
 
 
 @dataclass

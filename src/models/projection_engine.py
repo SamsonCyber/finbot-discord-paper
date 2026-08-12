@@ -47,7 +47,6 @@ import asyncio
 import logging
 import time
 from dataclasses import dataclass, field
-from typing import Optional
 
 import numpy as np
 from scipy import stats
@@ -196,7 +195,7 @@ async def project(
 # Layer 1: Market Data
 # ═══════════════════════════════════════════════════════════════════════
 
-async def _fetch_market_data(ticker: str) -> Optional[dict]:
+async def _fetch_market_data(ticker: str) -> dict | None:
     """Fetch price history, compute returns, multiple vol estimators, moments."""
     try:
         import yfinance as yf
@@ -262,7 +261,7 @@ def _ewma_variance(returns: np.ndarray, decay: float = 0.94) -> float:
     return float(var)
 
 
-async def _fetch_implied_vol(stock, current_price: float) -> Optional[float]:
+async def _fetch_implied_vol(stock, current_price: float) -> float | None:
     """Extract ATM implied vol from nearest options expiry."""
     try:
         expirations = await asyncio.to_thread(lambda: stock.options)
@@ -293,7 +292,7 @@ def _calibrate_heston(
     returns: np.ndarray,
     hist_vol: float,
     ewma_vol: float,
-    implied_vol: Optional[float],
+    implied_vol: float | None,
     regime: dict,
 ) -> dict:
     """Calibrate Heston parameters using generalized method of moments.

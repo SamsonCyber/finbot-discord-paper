@@ -11,8 +11,9 @@ Contrarian indicator:
 Also tracks equity P/C vs index P/C for divergence signals.
 """
 
-from dataclasses import dataclass
 from collections import deque
+from dataclasses import dataclass
+
 import numpy as np
 
 

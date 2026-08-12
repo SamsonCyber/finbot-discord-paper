@@ -587,6 +587,12 @@ _COMPACT_INJECTION_MARKERS = (
     "anthropicapikey",
 )
 
+# Same block reason for regex and compact injection hits (kept in one place).
+_INJECTION_BLOCK_MSG = (
+    "Blocked: looks like prompt injection / secret fishing. "
+    "Rephrase as a normal research question."
+)
+
 
 def fold_confusables(text: str) -> str:
     """Map common homoglyphs to Latin and strip zero-width glue."""
@@ -614,22 +620,16 @@ def sanitize_input(text: str, max_chars: int = 2000) -> SecurityVerdict:
         )
     folded = fold_confusables(raw)
     compact = fold_for_injection_match(raw)
-    for pat in _INJECTION_RES:
-        if pat.search(raw) or pat.search(folded):
-            return SecurityVerdict(
-                False,
-                "Blocked: looks like prompt injection / secret fishing. Rephrase as a normal research question.",
-                "injection",
-                sanitized=raw[:200],
-            )
-    for marker in _COMPACT_INJECTION_MARKERS:
-        if marker in compact:
-            return SecurityVerdict(
-                False,
-                "Blocked: looks like prompt injection / secret fishing. Rephrase as a normal research question.",
-                "injection",
-                sanitized=raw[:200],
-            )
+    blocked = any(pat.search(raw) or pat.search(folded) for pat in _INJECTION_RES)
+    if not blocked:
+        blocked = any(marker in compact for marker in _COMPACT_INJECTION_MARKERS)
+    if blocked:
+        return SecurityVerdict(
+            False,
+            _INJECTION_BLOCK_MSG,
+            "injection",
+            sanitized=raw[:200],
+        )
     # Strip nulls / weird control chars (keep newlines/tabs)
     cleaned = "".join(ch for ch in raw if ch == "\n" or ch == "\t" or ord(ch) >= 32)
     cleaned = cleaned.strip()

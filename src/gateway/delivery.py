@@ -103,7 +103,6 @@ def load_discord_files(paths: list[Any] | None, *, max_files: int = 3) -> list[A
     Hard path jail via is_safe_attachment_path before upload.
     """
     import discord
-
     from src.agent.security import is_safe_attachment_path
 
     files: list[Any] = []

@@ -6,7 +6,8 @@ No demo stops. Invalidation and entry must come from caller (levels / thesis).
 from __future__ import annotations
 
 import math
-from typing import Any, Mapping, Sequence
+from collections.abc import Mapping, Sequence
+from typing import Any
 
 
 def _f(x: Any) -> float | None:

@@ -15,13 +15,12 @@ Each regime adjusts signal thresholds so we don't cry wolf on volatile
 tickers or sleep through real signals on stable ones.
 """
 
-import math
-import time
 import json
+import math
 import os
-from dataclasses import dataclass, field
+import time
+from dataclasses import dataclass
 from pathlib import Path
-from typing import Optional
 
 import numpy as np
 
@@ -486,7 +485,7 @@ def _synthetic_profile(symbol: str) -> VolatilityProfile:
     )
 
 
-def _load_cache(symbol: str) -> Optional[VolatilityProfile]:
+def _load_cache(symbol: str) -> VolatilityProfile | None:
     """Load cached profile if it exists and isn't stale."""
     from src.input_guard import safe_ticker
     cache_file = CACHE_DIR / f"{safe_ticker(symbol)}.json"

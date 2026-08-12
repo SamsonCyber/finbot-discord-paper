@@ -26,8 +26,8 @@ import json
 import logging
 import os
 import time
+from collections.abc import Callable
 from pathlib import Path
-from typing import Callable, Optional
 
 log = logging.getLogger("finnhub-news")
 
@@ -70,7 +70,7 @@ class FinnhubNews:
     def __init__(
         self,
         symbols: list[str],
-        on_news: Optional[Callable[[dict], None]] = None,
+        on_news: Callable[[dict], None] | None = None,
         api_key: str = "",
     ):
         self.symbols = [s.upper() for s in symbols][:50]
@@ -199,8 +199,9 @@ class FinnhubNews:
 
 async def get_company_news(symbol: str, days_back: int = 3) -> list[dict]:
     """Fetch recent company news via REST API (fallback if WS unavailable)."""
-    import httpx
     from datetime import datetime, timedelta
+
+    import httpx
 
     key = _get_finnhub_key()
     if not key:
@@ -224,8 +225,9 @@ async def get_company_news(symbol: str, days_back: int = 3) -> list[dict]:
 
 async def get_earnings_calendar(from_date: str = "", to_date: str = "") -> list[dict]:
     """Fetch upcoming earnings via Finnhub REST API."""
-    import httpx
     from datetime import datetime, timedelta
+
+    import httpx
 
     key = _get_finnhub_key()
     if not key:

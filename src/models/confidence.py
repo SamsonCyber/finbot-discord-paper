@@ -20,7 +20,6 @@ Signal Groups:
     Volume Signals      (10%) — Relative Volume, Kyle's Lambda
 """
 
-from typing import Dict, List, Optional
 
 
 # ---------------------------------------------------------------------------
@@ -29,7 +28,7 @@ from typing import Dict, List, Optional
 # in the range [-weight, +weight].
 # ---------------------------------------------------------------------------
 
-def _score_vpin(value: Optional[float], weight: int = 15) -> dict:
+def _score_vpin(value: float | None, weight: int = 15) -> dict:
     """Score VPIN (Volume-synchronized Probability of Informed Trading).
 
     VPIN measures toxicity of order flow. Low VPIN means retail/passive flow
@@ -65,7 +64,7 @@ def _score_vpin(value: Optional[float], weight: int = 15) -> dict:
     return {'signal': signal, 'contribution': round(contribution, 1)}
 
 
-def _score_order_flow(value: Optional[float], weight: int = 15) -> dict:
+def _score_order_flow(value: float | None, weight: int = 15) -> dict:
     """Score order flow imbalance.
 
     Positive value = buy pressure (accumulation), negative = sell pressure.
@@ -100,7 +99,7 @@ def _score_order_flow(value: Optional[float], weight: int = 15) -> dict:
     return {'signal': signal, 'contribution': round(contribution, 1)}
 
 
-def _score_dark_pool(value: Optional[float], weight: int = 10) -> dict:
+def _score_dark_pool(value: float | None, weight: int = 10) -> dict:
     """Score dark pool activity.
 
     Positive value = bullish dark pool prints (institutional buying).
@@ -136,7 +135,7 @@ def _score_dark_pool(value: Optional[float], weight: int = 10) -> dict:
     return {'signal': signal, 'contribution': round(contribution, 1)}
 
 
-def _score_gex(value: Optional[float], weight: int = 15) -> dict:
+def _score_gex(value: float | None, weight: int = 15) -> dict:
     """Score Gamma Exposure (GEX) regime.
 
     Positive GEX = market makers are long gamma = they buy dips and sell rips
@@ -172,7 +171,7 @@ def _score_gex(value: Optional[float], weight: int = 15) -> dict:
     return {'signal': signal, 'contribution': round(contribution, 1)}
 
 
-def _score_iv_regime(value: Optional[float], weight: int = 10) -> dict:
+def _score_iv_regime(value: float | None, weight: int = 10) -> dict:
     """Score implied volatility regime.
 
     Low IV = options are cheap, good time to buy protection or go long.
@@ -205,7 +204,7 @@ def _score_iv_regime(value: Optional[float], weight: int = 10) -> dict:
     return {'signal': signal, 'contribution': round(contribution, 1)}
 
 
-def _score_put_call_ratio(value: Optional[float], weight: int = 5) -> dict:
+def _score_put_call_ratio(value: float | None, weight: int = 5) -> dict:
     """Score put/call ratio (contrarian indicator).
 
     Extreme bearish sentiment (high P/C) is contrarian bullish — everyone is
@@ -238,7 +237,7 @@ def _score_put_call_ratio(value: Optional[float], weight: int = 5) -> dict:
     return {'signal': signal, 'contribution': round(contribution, 1)}
 
 
-def _score_vwap(value: Optional[float], weight: int = 10) -> dict:
+def _score_vwap(value: float | None, weight: int = 10) -> dict:
     """Score price position relative to VWAP.
 
     Value is the percentage distance from VWAP.
@@ -269,7 +268,7 @@ def _score_vwap(value: Optional[float], weight: int = 10) -> dict:
     return {'signal': signal, 'contribution': round(contribution, 1)}
 
 
-def _score_momentum(value: Optional[float], weight: int = 5) -> dict:
+def _score_momentum(value: float | None, weight: int = 5) -> dict:
     """Score price momentum.
 
     Positive value = upward momentum, negative = downward.
@@ -305,7 +304,7 @@ def _score_momentum(value: Optional[float], weight: int = 5) -> dict:
     return {'signal': signal, 'contribution': round(contribution, 1)}
 
 
-def _score_mean_reversion(value: Optional[float], weight: int = 5) -> dict:
+def _score_mean_reversion(value: float | None, weight: int = 5) -> dict:
     """Score mean reversion signal.
 
     Positive value = oversold (buy opportunity), negative = overbought.
@@ -340,7 +339,7 @@ def _score_mean_reversion(value: Optional[float], weight: int = 5) -> dict:
     return {'signal': signal, 'contribution': round(contribution, 1)}
 
 
-def _score_relative_volume(value: Optional[float], weight: int = 5) -> dict:
+def _score_relative_volume(value: float | None, weight: int = 5) -> dict:
     """Score relative volume (current volume / average volume).
 
     High relative volume means something is happening — confirms other signals.
@@ -375,7 +374,7 @@ def _score_relative_volume(value: Optional[float], weight: int = 5) -> dict:
     return {'signal': signal, 'contribution': round(contribution, 1)}
 
 
-def _score_kyle_lambda(value: Optional[float], weight: int = 5) -> dict:
+def _score_kyle_lambda(value: float | None, weight: int = 5) -> dict:
     """Score Kyle's Lambda (market impact coefficient).
 
     Low lambda = deep, liquid market — safe to trade large size.
@@ -570,7 +569,7 @@ def get_risk_level(metrics: dict) -> str:
     return 'MODERATE'
 
 
-def generate_summary(score: int, direction: str, signals: List[dict]) -> str:
+def generate_summary(score: int, direction: str, signals: list[dict]) -> str:
     """Generate a human-readable 1-sentence summary.
 
     Highlights the top 2-3 signals by absolute contribution to explain

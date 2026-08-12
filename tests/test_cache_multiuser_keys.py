@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-import os
-
 from src.agent import tool_cache as tc
 
 

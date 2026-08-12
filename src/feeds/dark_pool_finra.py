@@ -22,11 +22,9 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
-import time
-from collections import defaultdict
+from collections.abc import Callable
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from typing import Callable, Optional
 
 import httpx
 
@@ -152,8 +150,8 @@ def compute_signals(history: dict[str, list], symbols: list[str]) -> dict[str, d
 
 
 async def fetch_short_volume(
-    date_str: Optional[str] = None,
-    client: Optional[httpx.AsyncClient] = None,
+    date_str: str | None = None,
+    client: httpx.AsyncClient | None = None,
 ) -> dict[str, dict]:
     """Fetch FINRA short volume file for a given date.
 
@@ -231,7 +229,7 @@ class ShortVolumeTracker:
     def __init__(
         self,
         symbols: list[str],
-        on_signal: Optional[Callable] = None,
+        on_signal: Callable | None = None,
         poll_interval: int = 3600,  # check hourly, only fetches once per day
     ):
         self.symbols = [s.upper() for s in symbols]

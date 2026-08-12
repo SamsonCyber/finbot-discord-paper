@@ -8,10 +8,9 @@ from __future__ import annotations
 
 import pytest
 
-from src.agent.tools.web import _harden_search_payload, WebToolsMixin
-from src.agent.web_harden_bridge import gate_model_fetch_proposals, harden_serp_items
 from src.agent.egress import validate_url
-
+from src.agent.tools.web import WebToolsMixin, _harden_search_payload
+from src.agent.web_harden_bridge import gate_model_fetch_proposals, harden_serp_items
 
 POISON_SERP = [
     {

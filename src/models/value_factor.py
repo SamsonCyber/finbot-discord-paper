@@ -15,11 +15,10 @@ to its own historical percentile and to sector peers.
 Data sources: Alpaca fundamentals endpoint or fallback to cached values.
 """
 
-import time
 import json
+import time
 from dataclasses import dataclass
 from pathlib import Path
-
 
 CACHE_DIR = Path.home() / ".secrets" / "value_cache"
 CACHE_DIR.mkdir(parents=True, exist_ok=True)

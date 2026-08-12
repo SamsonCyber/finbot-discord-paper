@@ -14,19 +14,17 @@ Usage:
         cache.store_bars(bars_from_api, "1Min")
 """
 
-import json
 import os
 import sqlite3
 import threading
 import time
 from datetime import datetime, timedelta
 from pathlib import Path
-from typing import Dict, List, Optional, Tuple
 
 DATA_DIR = Path(__file__).parent.parent.parent / "data" / "market_data"
 
 # Track background cache jobs: symbol -> {status, progress, thread}
-_cache_jobs: Dict[str, Dict] = {}
+_cache_jobs: dict[str, dict] = {}
 _jobs_lock = threading.Lock()
 
 
@@ -78,7 +76,7 @@ class MarketCache:
 
     # ── Bars ─────────────────────────────────────────────────────────
 
-    def store_bars(self, bars: List[Dict], timeframe: str = "1Min"):
+    def store_bars(self, bars: list[dict], timeframe: str = "1Min"):
         """Store OHLCV bars. Upserts on conflict."""
         if not bars:
             return
@@ -98,7 +96,7 @@ class MarketCache:
         finally:
             conn.close()
 
-    def get_bars(self, start: str, end: str, timeframe: str = "1Min") -> List[Dict]:
+    def get_bars(self, start: str, end: str, timeframe: str = "1Min") -> list[dict]:
         """Get cached bars for a date range. Returns empty list if not cached."""
         start_ts = datetime.strptime(start, "%Y-%m-%d").timestamp()
         end_ts = (datetime.strptime(end, "%Y-%m-%d") + timedelta(days=1)).timestamp()
@@ -140,7 +138,7 @@ class MarketCache:
         expected = trading_days * 390 if timeframe == "1Min" else trading_days * 78
         return count >= expected * 0.8
 
-    def get_bar_range(self, timeframe: str = "1Min") -> Tuple[Optional[str], Optional[str]]:
+    def get_bar_range(self, timeframe: str = "1Min") -> tuple[str | None, str | None]:
         """Get the date range of cached bars."""
         conn = self._get_conn()
         try:
@@ -160,7 +158,7 @@ class MarketCache:
 
     # ── Trades ───────────────────────────────────────────────────────
 
-    def store_trades(self, trades: List[Dict]):
+    def store_trades(self, trades: list[dict]):
         """Store individual trades."""
         if not trades:
             return
@@ -175,7 +173,7 @@ class MarketCache:
         finally:
             conn.close()
 
-    def get_trades(self, start: str, end: str) -> List[Dict]:
+    def get_trades(self, start: str, end: str) -> list[dict]:
         """Get cached trades for a date range."""
         start_ts = datetime.strptime(start, "%Y-%m-%d").timestamp()
         end_ts = (datetime.strptime(end, "%Y-%m-%d") + timedelta(days=1)).timestamp()
@@ -198,7 +196,7 @@ class MarketCache:
         conn.execute("INSERT OR REPLACE INTO meta (key, value) VALUES (?, ?)", (key, value))
         conn.commit()
 
-    def get_status(self) -> Dict:
+    def get_status(self) -> dict:
         """Get cache status for this ticker."""
         conn = self._get_conn()
         try:
@@ -341,7 +339,7 @@ def _fetch_and_cache(symbol: str, days: int = 90):
     print(f"  Cached {fetched_total} bars for {symbol} ({start.strftime('%Y-%m-%d')} to {end.strftime('%Y-%m-%d')})")
 
 
-def get_cache_status(symbol: str = "") -> Dict:
+def get_cache_status(symbol: str = "") -> dict:
     """Get cache status. If symbol given, return that ticker. Otherwise return all."""
     if symbol:
         cache = MarketCache(symbol.upper())
@@ -357,7 +355,7 @@ def get_cache_status(symbol: str = "") -> Dict:
     return {"tickers": results, "total": len(results)}
 
 
-def get_job_status(symbol: str) -> Dict:
+def get_job_status(symbol: str) -> dict:
     """Get background cache job status."""
     with _jobs_lock:
         return dict(_cache_jobs.get(symbol.upper(), {"status": "none"}))

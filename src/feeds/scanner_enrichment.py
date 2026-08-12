@@ -17,7 +17,6 @@ from __future__ import annotations
 
 import asyncio
 import logging
-from typing import Optional
 
 log = logging.getLogger("scanner-enrichment")
 
@@ -203,8 +202,8 @@ async def _fetch_quant_batch(tickers: list[str]) -> dict[str, dict]:
                 volumes = hist["Volume"].tolist()
 
                 # Compute our proprietary metrics
-                from src.models.momentum import MomentumTracker
                 from src.models.mean_reversion import MeanReversionTracker
+                from src.models.momentum import MomentumTracker
                 from src.models.relative_volume import RelativeVolumeTracker
                 from src.models.signal_score import SignalScorer
 

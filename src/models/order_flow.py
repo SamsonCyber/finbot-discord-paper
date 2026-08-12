@@ -11,9 +11,8 @@ Flat OFI = balanced market
 Also tracks per-interval OFI for momentum detection.
 """
 
-import numpy as np
-from dataclasses import dataclass
 from collections import deque
+from dataclasses import dataclass
 
 
 @dataclass

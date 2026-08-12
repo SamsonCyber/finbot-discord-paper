@@ -5,8 +5,6 @@ Wall-clock parallel microbenches removed (flake under load; not domain).
 
 from __future__ import annotations
 
-import pytest
-
 from src.agent.tools.registry import ToolRegistry
 
 

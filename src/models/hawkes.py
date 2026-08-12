@@ -20,9 +20,9 @@ If branching ratio jumps from 0.6 to 0.85 — something happened,
 the market is running hot. Widen the spread.
 """
 
-import numpy as np
 from dataclasses import dataclass
-from typing import Optional
+
+import numpy as np
 
 # Lazy scipy import — scipy can hang on some Windows systems
 _minimize = None
@@ -75,7 +75,7 @@ class HawkesProcess:
             return self.mu
         return self.mu + self.alpha * np.sum(np.exp(-self.beta * (t - past)))
 
-    def simulate(self, T: float, seed: Optional[int] = None) -> np.ndarray:
+    def simulate(self, T: float, seed: int | None = None) -> np.ndarray:
         """
         Simulate a Hawkes process via thinning algorithm.
 

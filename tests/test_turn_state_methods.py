@@ -7,8 +7,6 @@ import re
 from pathlib import Path
 from types import SimpleNamespace
 
-import pytest
-
 from src.agent.turn_state import TurnState
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -87,10 +85,12 @@ def test_capture_deep_report_ignores_short_or_wrong_tool():
     assert st.deep_report is None
 
 
-def test_collect_attachment_only_real_files(tmp_path: Path):
+def test_collect_attachment_only_real_files(tmp_path: Path, monkeypatch):
     st = _make_st()
     png = tmp_path / "chart_tv_spy.jpg"
     png.write_bytes(b"fake-image-bytes")
+    # Attachment jail only allows configured roots (not arbitrary temp paths).
+    monkeypatch.setenv("FINBOT_ATTACHMENT_ROOTS", str(tmp_path))
     st.collect_attachment(
         {
             "attachment_path": str(png),

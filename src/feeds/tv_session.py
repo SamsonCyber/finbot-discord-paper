@@ -37,6 +37,16 @@ def _parse_raw_cookie(raw: str) -> dict:
     return out
 
 
+def _cookie_file_candidates() -> list[Path]:
+    """Ordered cookie file locations (env override first)."""
+    out: list[Path] = []
+    secrets_dir = (os.environ.get("FINBOT_SECRETS_DIR") or "").strip()
+    if secrets_dir:
+        out.append(Path(secrets_dir).expanduser() / "tradingview_cookies.json")
+    out.append(_COOKIE_PATH)
+    return out
+
+
 def load_cookies(refresh: bool = False) -> dict | None:
     """Load TradingView auth cookies, cached after first read."""
     if _cache["loaded"] and not refresh:
@@ -49,17 +59,22 @@ def load_cookies(refresh: bool = False) -> dict | None:
         sign = os.environ.get("TV_SESSIONID_SIGN")
         if sign:
             cookies["sessionid_sign"] = sign.strip()
-    elif _COOKIE_PATH.exists():
-        try:
-            data = json.loads(_COOKIE_PATH.read_text(encoding="utf-8"))
-            if isinstance(data, dict):
-                raw = data.get("cookies")
-                if isinstance(raw, str) and raw:
-                    cookies = _parse_raw_cookie(raw)
-                else:
-                    cookies = {k: str(v).strip() for k, v in data.items() if v}
-        except Exception as ex:
-            log.warning("Failed to read TV cookies at %s: %s", _COOKIE_PATH, ex)
+    else:
+        for cookie_path in _cookie_file_candidates():
+            if not cookie_path.exists():
+                continue
+            try:
+                data = json.loads(cookie_path.read_text(encoding="utf-8"))
+                if isinstance(data, dict):
+                    raw = data.get("cookies")
+                    if isinstance(raw, str) and raw:
+                        cookies = _parse_raw_cookie(raw)
+                    else:
+                        cookies = {k: str(v).strip() for k, v in data.items() if v}
+                if cookies:
+                    break
+            except Exception as ex:
+                log.warning("Failed to read TV cookies at %s: %s", cookie_path, ex)
 
     _cache["cookies"] = cookies or None
     _cache["loaded"] = True
@@ -105,8 +120,10 @@ def screen(query):
             last_err = ex  # signature mismatch - try the next attempt
             continue
         except Exception as ex:
+            # Cookie expiry / auth failure: fall through to unauthenticated attempt.
             last_err = ex
-            break
+            log.debug("TV screen attempt failed (%s): %s", kw.keys() or "anon", ex)
+            continue
 
     log.warning("TV screen failed: %s", last_err)
     return 0, pd.DataFrame()

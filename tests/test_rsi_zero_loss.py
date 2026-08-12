@@ -9,7 +9,6 @@ import math
 import warnings
 
 import numpy as np
-import pytest
 
 from src.models.technical_indicators import _rs_ratio, compute_indicators
 

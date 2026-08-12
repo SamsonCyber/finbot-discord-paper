@@ -15,9 +15,10 @@ In simulation mode, we estimate from price volatility.
 In live mode, we use actual IV from options chain.
 """
 
-import numpy as np
-from dataclasses import dataclass
 from collections import deque
+from dataclasses import dataclass
+
+import numpy as np
 
 
 @dataclass

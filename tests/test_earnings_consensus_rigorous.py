@@ -17,7 +17,7 @@ from unittest.mock import patch
 
 import pytest
 
-from src.agent.deep_research import format_discord_report, format_early_lead, _net_lean_label
+from src.agent.deep_research import _net_lean_label, format_discord_report, format_early_lead
 from src.agent.intent import classify_intent
 from src.agent.tools.common import _grounding_summary
 from src.agent.tools.market import MarketToolsMixin
@@ -27,7 +27,6 @@ from src.analysis.earnings_pack import (
     assemble_earnings_pack,
     earnings_lean_for_consensus,
 )
-
 
 # ── fixtures ─────────────────────────────────────────────────────────
 

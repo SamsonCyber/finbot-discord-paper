@@ -63,3 +63,14 @@ def test_dollar_required_for_space_claim():
     text2 = "NVDA $150 is my PT."
     _s2, claims2 = enforce_price_grounding(text2, used_tools=[])
     assert any(t == "NVDA" for t, _, _ in claims2)
+
+
+def test_large_bare_integer_is_share_count_not_price():
+    # 50k without $ reads as shares (FORM 4 copy), never a price claim.
+    text = "President disposed OF 50000 shares of ASTS (FORM 4)."
+    _safe, claims = enforce_price_grounding(text, used_tools=[])
+    assert claims == []
+    # Same magnitude WITH $ is a real ungrounded price.
+    text2 = "ASTS $50000 is the offering price."
+    _s2, claims2 = enforce_price_grounding(text2, used_tools=[])
+    assert any(t == "ASTS" for t, _, _ in claims2)

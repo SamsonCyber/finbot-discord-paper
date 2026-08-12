@@ -29,28 +29,25 @@ import asyncio
 import json
 import os
 import time
-from collections import defaultdict, deque
+from collections import deque
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
-from typing import Callable, Optional
-
-import numpy as np
 
 try:
     import websockets
 except ImportError:
     websockets = None
 
-from ..models.vpin import VPINTracker
-from ..models.order_flow import OrderFlowTracker
-from ..models.momentum import MomentumTracker
-from ..models.mean_reversion import MeanReversionTracker
-from ..models.relative_volume import RelativeVolumeTracker
-from ..models.vwap import VWAPTracker
-from ..models.dark_pool import DarkPoolTracker
-from ..models.signal_score import SignalScorer
 from ..models.confidence import compute_confidence
-
+from ..models.dark_pool import DarkPoolTracker
+from ..models.mean_reversion import MeanReversionTracker
+from ..models.momentum import MomentumTracker
+from ..models.order_flow import OrderFlowTracker
+from ..models.relative_volume import RelativeVolumeTracker
+from ..models.signal_score import SignalScorer
+from ..models.vpin import VPINTracker
+from ..models.vwap import VWAPTracker
 
 # ── Alert Types ────────────────────────────────────────────────────────
 
@@ -135,8 +132,8 @@ class QuantEngine:
         symbols: list[str],
         api_key: str = "",
         api_secret: str = "",
-        on_alert: Optional[Callable[[QuantAlert], None]] = None,
-        on_news: Optional[Callable[[dict], None]] = None,
+        on_alert: Callable[[QuantAlert], None] | None = None,
+        on_news: Callable[[dict], None] | None = None,
     ):
         self.symbols = [s.upper() for s in symbols][:30]
         self.api_key = api_key or os.environ.get("ALPACA_API_KEY", "")
@@ -224,7 +221,7 @@ class QuantEngine:
                                     self._on_quote(msg)
                         except Exception:
                             pass
-            except Exception as e:
+            except Exception:
                 self._connected = False
                 if self._running:
                     await asyncio.sleep(5)

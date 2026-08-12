@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-import pytest
-
 from src.agent.egress import validate_url
 from src.agent.proposed_fetch_gate import (
     extract_proposed_fetch_urls,

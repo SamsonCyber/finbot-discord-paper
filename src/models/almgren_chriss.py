@@ -17,8 +17,9 @@ On equities, sloppy execution of a $100k position can easily
 cost $500-$2000 in avoidable slippage.
 """
 
-import numpy as np
 from dataclasses import dataclass
+
+import numpy as np
 
 
 @dataclass

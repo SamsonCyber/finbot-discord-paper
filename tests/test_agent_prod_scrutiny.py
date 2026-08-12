@@ -17,7 +17,6 @@ Honest skip only for live network. Offline fakes use product DI hooks.
 
 from __future__ import annotations
 
-import json
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor, as_completed

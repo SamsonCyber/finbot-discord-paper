@@ -21,11 +21,11 @@ CPU: Near zero until data arrives.
 import asyncio
 import json
 import os
-import time
 import threading
-from collections import defaultdict, deque
+import time
+from collections import deque
 from dataclasses import dataclass, field
-from typing import Optional, Callable, Set
+
 from fastapi import WebSocket
 
 from .alpaca_feed import AlpacaFeed
@@ -35,13 +35,13 @@ from .alpaca_feed import AlpacaFeed
 class TickerState:
     """Cached state for a single ticker."""
     symbol: str
-    feed: Optional[AlpacaFeed] = None
-    feed_thread: Optional[threading.Thread] = None
-    subscribers: Set[WebSocket] = field(default_factory=set)
+    feed: AlpacaFeed | None = None
+    feed_thread: threading.Thread | None = None
+    subscribers: set[WebSocket] = field(default_factory=set)
     price_history: deque = field(default_factory=lambda: deque(maxlen=500))
     latest_tick: dict = field(default_factory=dict)
     last_activity: float = field(default_factory=time.time)
-    unsubscribe_task: Optional[asyncio.Task] = None
+    unsubscribe_task: asyncio.Task | None = None
     running: bool = False
 
 
@@ -77,7 +77,7 @@ class TickerHub:
         """Total subscriber count across all tickers."""
         return sum(len(s.subscribers) for s in self._tickers.values())
 
-    def get_ticker_state(self, symbol: str) -> Optional[dict]:
+    def get_ticker_state(self, symbol: str) -> dict | None:
         """Get latest cached state for a ticker (for REST API)."""
         state = self._tickers.get(symbol.upper())
         if not state or not state.latest_tick:
@@ -211,8 +211,8 @@ class TickerHub:
 
     def _run_sim_feed(self, state: TickerState):
         """Generate simulated data for a ticker (when no Alpaca keys)."""
-        import random
         import math
+        import random
 
         # Use symbol hash for deterministic starting price
         sym_hash = sum(ord(c) for c in state.symbol)

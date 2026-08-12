@@ -19,6 +19,11 @@ from .x_tools import XToolsMixin
 log = logging.getLogger(__name__)
 
 
+def _tool_error(name: str, message: str) -> dict[str, Any]:
+    """Uniform failure envelope for all tool-call error paths."""
+    return {"tool": name, "as_of": _now_iso(), "error": message}
+
+
 class ToolRegistry(
     MarketToolsMixin,
     WebToolsMixin,
@@ -90,23 +95,21 @@ class ToolRegistry(
         from src.agent.tiers import is_allowed as _tier_allowed
 
         if name in FORBIDDEN:
-            return {
-                "tool": name,
-                "as_of": _now_iso(),
-                "error": "Tool forbidden (Z-class): not available to any user",
-            }
+            return _tool_error(
+                name, "Tool forbidden (Z-class): not available to any user"
+            )
         if name not in self._handlers:
-            return {"tool": name, "as_of": _now_iso(), "error": f"Unknown tool: {name}"}
+            return _tool_error(name, f"Unknown tool: {name}")
         # Fail closed on tier errors. Never swallow: that would open every tool.
         if not _tier_allowed(name, is_owner):
-            return {"tool": name, "as_of": _now_iso(), "error": "tool requires owner tier"}
+            return _tool_error(name, "tool requires owner tier")
         if arguments is None:
             args: dict[str, Any] = {}
         elif isinstance(arguments, str):
             try:
                 args = json.loads(arguments) if arguments.strip() else {}
             except Exception as e:
-                return {"tool": name, "as_of": _now_iso(), "error": f"Bad JSON args: {e}"}
+                return _tool_error(name, f"Bad JSON args: {e}")
         else:
             args = dict(arguments)
         try:
@@ -114,7 +117,7 @@ class ToolRegistry(
 
             ok, verr = validate_tool_args(name, args)
             if not ok:
-                return {"tool": name, "as_of": _now_iso(), "error": f"validation: {verr}"}
+                return _tool_error(name, f"validation: {verr}")
 
             def _live() -> dict[str, Any]:
                 raw = self._handlers[name](**args)

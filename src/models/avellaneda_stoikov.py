@@ -23,9 +23,9 @@ where:
 For equities: σ comes from realized vol or implied vol for options.
 """
 
-import numpy as np
 from dataclasses import dataclass, field
-from typing import List, Tuple, Optional
+
+import numpy as np
 
 
 @dataclass
@@ -54,8 +54,8 @@ class MMState:
     n_fills: int = 0
     quotes_pulled: bool = False  # VPIN circuit breaker active
     spread: float = 0.02
-    fills: List[Fill] = field(default_factory=list)
-    pnl_history: List[float] = field(default_factory=list)
+    fills: list[Fill] = field(default_factory=list)
+    pnl_history: list[float] = field(default_factory=list)
 
 
 class AvellanedaStoikovMM:
@@ -101,7 +101,7 @@ class AvellanedaStoikovMM:
         mid: float,
         time_remaining: float,
         vpin_multiplier: float = 1.0,
-    ) -> Tuple[float, float]:
+    ) -> tuple[float, float]:
         """
         Compute bid and ask quotes.
 
@@ -205,8 +205,8 @@ class AvellanedaStoikovMM:
 
     def update_params(
         self,
-        kappa: Optional[float] = None,
-        sigma: Optional[float] = None,
+        kappa: float | None = None,
+        sigma: float | None = None,
     ):
         """Live-update parameters from Hawkes/vol estimation."""
         if kappa is not None:

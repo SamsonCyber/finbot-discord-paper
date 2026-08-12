@@ -18,7 +18,7 @@ import json
 import os
 import time
 from collections import deque
-from typing import Optional, Callable
+from collections.abc import Callable
 
 import numpy as np
 
@@ -27,19 +27,18 @@ try:
 except ImportError:
     websockets = None
 
-from ..models.vpin import VPINTracker
-from ..models.kyle_lambda import estimate_kyle_lambda
-from ..models.microprice import MicropriceTracker
 from ..models.book_imbalance import BookImbalanceTracker
-from ..models.order_flow import OrderFlowTracker
-from ..models.vwap import VWAPTracker
-from ..models.iv_analysis import IVTracker
-from ..models.put_call_ratio import PutCallTracker
-from ..models.relative_volume import RelativeVolumeTracker
-from ..models.mean_reversion import MeanReversionTracker
-from ..models.momentum import MomentumTracker
 from ..models.dark_pool import DarkPoolTracker
+from ..models.iv_analysis import IVTracker
+from ..models.kyle_lambda import estimate_kyle_lambda
+from ..models.mean_reversion import MeanReversionTracker
+from ..models.microprice import MicropriceTracker
+from ..models.momentum import MomentumTracker
+from ..models.order_flow import OrderFlowTracker
+from ..models.relative_volume import RelativeVolumeTracker
 from ..models.signal_score import SignalScorer
+from ..models.vpin import VPINTracker
+from ..models.vwap import VWAPTracker
 
 
 class AlpacaFeed:
@@ -54,10 +53,10 @@ class AlpacaFeed:
 
     def __init__(
         self,
-        api_key: Optional[str] = None,
-        api_secret: Optional[str] = None,
+        api_key: str | None = None,
+        api_secret: str | None = None,
         symbol: str = "AAPL",
-        on_tick: Optional[Callable] = None,
+        on_tick: Callable | None = None,
     ):
         self.api_key = api_key or os.environ.get("ALPACA_API_KEY", "")
         self.api_secret = api_secret or os.environ.get("ALPACA_API_SECRET", "")
@@ -145,7 +144,7 @@ class AlpacaFeed:
                 backoff = min(backoff * 2, max_backoff)
 
         if self._running:
-            print(f"  Alpaca feed: max retries exceeded, giving up")
+            print("  Alpaca feed: max retries exceeded, giving up")
             self._running = False
 
     async def _connect_once(self):
@@ -170,7 +169,7 @@ class AlpacaFeed:
             # Check auth success
             resp = json.loads(auth_resp)
             if isinstance(resp, list) and resp[0].get("msg") == "authenticated":
-                print(f"  Authenticated successfully")
+                print("  Authenticated successfully")
             else:
                 raise ConnectionError(f"Auth failed: {auth_resp}")
 

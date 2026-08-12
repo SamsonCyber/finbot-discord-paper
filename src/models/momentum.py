@@ -13,9 +13,10 @@ Uses 5, 10, 20, 50 period lookbacks, weighted toward shorter windows.
 Positive momentum + positive OFI = strong trend continuation signal.
 """
 
-import numpy as np
-from dataclasses import dataclass
 from collections import deque
+from dataclasses import dataclass
+
+import numpy as np
 
 
 @dataclass

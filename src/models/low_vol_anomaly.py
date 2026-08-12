@@ -16,9 +16,10 @@ trailing vol to its own historical range:
 Lookback: 126-252 trading days (6-12 months).
 """
 
-import numpy as np
-from dataclasses import dataclass
 from collections import deque
+from dataclasses import dataclass
+
+import numpy as np
 
 
 @dataclass

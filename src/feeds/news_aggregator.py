@@ -24,11 +24,8 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import logging
-import os
 import time
-from collections import deque
-from datetime import datetime, timezone
-from typing import Callable, Optional
+from collections.abc import Callable
 
 import httpx
 
@@ -120,8 +117,8 @@ class NewsAggregator:
     def __init__(
         self,
         symbols: list[str],
-        on_news: Optional[Callable[[dict], None]] = None,
-        on_filing: Optional[Callable[[dict], None]] = None,
+        on_news: Callable[[dict], None] | None = None,
+        on_filing: Callable[[dict], None] | None = None,
         yahoo_interval: int = 180,      # 3 min (yfinance caches, going faster doesn't help)
         stocktwits_interval: int = 45,   # 45 sec (200 req/hr = 3.3/min, we do ~0.5/ticker)
         edgar_interval: int = 30,        # 30 sec (RSS feed is near real-time)
@@ -426,7 +423,7 @@ class NewsAggregator:
             importance = "high" if form_type in IMPORTANT_FILINGS else "medium" if form_type in MODERATE_FILINGS else "low"
 
             # Auto-parse the filing for the "good stuff"
-            from .filing_parser import parse_form4, parse_8k, parse_13dg
+            from .filing_parser import parse_8k, parse_13dg, parse_form4
 
             parsed = None
             try:

@@ -22,18 +22,17 @@ Or as a decorator:
         ...
 """
 
-import sys
-import os
+import asyncio
 import json
+import platform
+import sys
 import time
 import traceback
-import platform
-import asyncio
-from pathlib import Path
-from datetime import datetime, timezone
+from collections.abc import Callable
 from contextlib import contextmanager
+from datetime import datetime, timezone
 from functools import wraps
-from typing import Optional, Callable
+from pathlib import Path
 
 # ─── Config ───
 
@@ -91,7 +90,7 @@ def _check_rate_limit() -> bool:
 def _build_crash_report(
     exc: Exception,
     app_name: str,
-    context: Optional[dict] = None,
+    context: dict | None = None,
 ) -> tuple[str, str]:
     """Build a markdown crash report. Returns (title, body_md)."""
     tb = traceback.format_exception(type(exc), exc, exc.__traceback__)
@@ -519,7 +518,7 @@ def install_crash_monitor(app, app_name: str = "App"):
 # ─── Context Manager ───
 
 @contextmanager
-def watch(app_name: str = "Script", context: Optional[dict] = None):
+def watch(app_name: str = "Script", context: dict | None = None):
     """Context manager for crash monitoring any code block.
 
     Usage:
@@ -541,7 +540,7 @@ def watch(app_name: str = "Script", context: Optional[dict] = None):
 
 # ─── Decorator ───
 
-def crash_monitored(app_name: str = "Task", context_fn: Optional[Callable] = None):
+def crash_monitored(app_name: str = "Task", context_fn: Callable | None = None):
     """Decorator for crash monitoring async/sync functions.
 
     Usage:

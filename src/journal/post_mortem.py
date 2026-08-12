@@ -7,11 +7,10 @@ After a prediction resolves, generates a brief analysis:
 - What should the user learn?
 """
 
-from typing import Dict, Optional
 from src.agents.llm_client import get_llm_client
 
 
-def generate_post_mortem(prediction: Dict) -> str:
+def generate_post_mortem(prediction: dict) -> str:
     """
     Generate an AI post-mortem for a resolved prediction.
     Falls back to template if no LLM available.

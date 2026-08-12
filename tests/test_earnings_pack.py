@@ -6,6 +6,7 @@ from datetime import date, timedelta
 
 import pytest
 
+from src.agent.tools.registry import ToolRegistry
 from src.analysis.earnings_pack import (
     IMPLIED_MOVE_FACTOR,
     assemble_earnings_pack,
@@ -23,7 +24,6 @@ from src.analysis.earnings_pack import (
     pick_atm_strike,
     research_expected_move_block,
 )
-from src.agent.tools.registry import ToolRegistry
 
 
 def test_pick_atm_strike():

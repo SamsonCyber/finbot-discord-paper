@@ -20,7 +20,7 @@ import logging
 import random
 import time
 from collections import Counter
-from typing import Any, Dict, List, Optional
+from typing import Any
 
 try:
     import requests
@@ -33,12 +33,12 @@ logger = logging.getLogger(__name__)
 # Cache
 # ---------------------------------------------------------------------------
 
-_cache: Dict[str, Any] = {}
-_cache_ts: Dict[str, float] = {}
+_cache: dict[str, Any] = {}
+_cache_ts: dict[str, float] = {}
 CACHE_TTL = 3600  # 1 hour
 
 
-def _cache_get(key: str) -> Optional[Any]:
+def _cache_get(key: str) -> Any | None:
     """Return cached value if it exists and hasn't expired."""
     if key in _cache and (time.time() - _cache_ts.get(key, 0)) < CACHE_TTL:
         return _cache[key]
@@ -130,7 +130,7 @@ AMOUNT_WEIGHTS = [30, 25, 18, 12, 8, 5, 2]
 # ---------------------------------------------------------------------------
 
 
-def _generate_sample_data(days: int = 90, count: int = 200) -> List[Dict[str, str]]:
+def _generate_sample_data(days: int = 90, count: int = 200) -> list[dict[str, str]]:
     """
     Generate realistic-looking congressional trade data.
 
@@ -181,7 +181,7 @@ def _generate_sample_data(days: int = 90, count: int = 200) -> List[Dict[str, st
 # ---------------------------------------------------------------------------
 
 
-def _fetch_quiverquant(days: int = 30) -> Optional[List[Dict[str, str]]]:
+def _fetch_quiverquant(days: int = 30) -> list[dict[str, str]] | None:
     """
     Attempt to fetch trades from the QuiverQuant public API.
 
@@ -226,7 +226,7 @@ def _fetch_quiverquant(days: int = 30) -> Optional[List[Dict[str, str]]]:
     return trades if trades else None
 
 
-def _fetch_senate_efd(days: int = 30) -> Optional[List[Dict[str, str]]]:
+def _fetch_senate_efd(days: int = 30) -> list[dict[str, str]] | None:
     """
     Attempt to scrape the Senate Electronic Financial Disclosures site.
 
@@ -279,7 +279,7 @@ def _fetch_senate_efd(days: int = 30) -> Optional[List[Dict[str, str]]]:
         return None
 
 
-def _parse_efd_html(html: str) -> List[Dict[str, str]]:
+def _parse_efd_html(html: str) -> list[dict[str, str]]:
     """
     Minimal HTML table parser for Senate EFD results.
 
@@ -331,7 +331,7 @@ def _parse_efd_html(html: str) -> List[Dict[str, str]]:
     return trades
 
 
-def _fetch_house_disclosures(days: int = 30) -> Optional[List[Dict[str, str]]]:
+def _fetch_house_disclosures(days: int = 30) -> list[dict[str, str]] | None:
     """
     Attempt to fetch from the House Financial Disclosure search.
 
@@ -364,7 +364,7 @@ def _fetch_house_disclosures(days: int = 30) -> Optional[List[Dict[str, str]]]:
         return None
 
 
-def _parse_house_html(html: str) -> List[Dict[str, str]]:
+def _parse_house_html(html: str) -> list[dict[str, str]]:
     """Minimal parser for House disclosure search results."""
     trades = []
     # The House site uses a different table structure; this is best-effort
@@ -409,7 +409,7 @@ def _parse_house_html(html: str) -> List[Dict[str, str]]:
     return trades
 
 
-def _fetch_github_dataset(days: int = 30) -> Optional[List[Dict[str, str]]]:
+def _fetch_github_dataset(days: int = 30) -> list[dict[str, str]] | None:
     """
     Fetch from a public GitHub-hosted congressional trading dataset.
 
@@ -550,7 +550,7 @@ def _fetch_trades(days: int = 30) -> tuple:
 
 def get_recent_trades(
     days: int = 30, limit: int = 50
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     """
     Fetch recent congressional stock trades.
 
@@ -589,7 +589,7 @@ def get_recent_trades(
     return result
 
 
-def get_politician_portfolio(name: str) -> Dict[str, Any]:
+def get_politician_portfolio(name: str) -> dict[str, Any]:
     """
     Get all recent trades for a specific politician.
 
@@ -642,7 +642,7 @@ def get_politician_portfolio(name: str) -> Dict[str, Any]:
     return result
 
 
-def get_ticker_trades(ticker: str) -> Dict[str, Any]:
+def get_ticker_trades(ticker: str) -> dict[str, Any]:
     """
     Get all recent congressional trades for a specific stock ticker.
 
@@ -690,7 +690,7 @@ def get_ticker_trades(ticker: str) -> Dict[str, Any]:
     return result
 
 
-def get_stats() -> Dict[str, Any]:
+def get_stats() -> dict[str, Any]:
     """
     Compute aggregate statistics across all recent congressional trades.
 

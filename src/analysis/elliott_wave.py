@@ -12,7 +12,8 @@ Never inject into the default research card. Callers must opt in.
 from __future__ import annotations
 
 import os
-from typing import Any, Sequence
+from collections.abc import Sequence
+from typing import Any
 
 # Tight Fib bands for clean-gate only
 _W2_RETRACE_LO = 0.382

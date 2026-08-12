@@ -27,9 +27,9 @@ import json
 import logging
 import os
 import time
-from datetime import datetime, timezone, timedelta
+from collections.abc import Callable
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from typing import Callable, Optional
 
 import httpx
 
@@ -279,7 +279,7 @@ class InsiderTradeTracker:
     def __init__(
         self,
         symbols: list[str],
-        on_trade: Optional[Callable[[dict], None]] = None,
+        on_trade: Callable[[dict], None] | None = None,
         poll_interval: int = 900,  # 15 minutes
     ):
         self.symbols = [s.upper() for s in symbols][:50]

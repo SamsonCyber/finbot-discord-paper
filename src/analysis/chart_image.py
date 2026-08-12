@@ -29,6 +29,7 @@ log = logging.getLogger("chart-image")
 
 # Suppress matplotlib GUI backend
 import matplotlib
+
 matplotlib.use('Agg')
 # IMPORTANT: do NOT use `pyplot` in this module.
 #
@@ -44,7 +45,6 @@ matplotlib.use('Agg')
 # every render local to its own figure instance and is officially
 # thread-safe per matplotlib's own guidance.
 from matplotlib.figure import Figure
-
 
 # ── Dark theme matching the app ───────────────────────────────────────
 

@@ -11,12 +11,10 @@ but FinTwit just went from 10 tweets/hr to 200 tweets/hr on $IREN.
 Storage: SQLite at data/social_volume.db
 """
 
-import json
 import sqlite3
 import time
-from datetime import datetime, timezone, timedelta
+from datetime import datetime, timezone
 from pathlib import Path
-from typing import Optional
 
 DATA_DIR = Path(__file__).parent.parent / "data"
 DB_PATH = DATA_DIR / "social_volume.db"

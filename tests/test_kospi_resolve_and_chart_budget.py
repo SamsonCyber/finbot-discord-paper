@@ -294,9 +294,9 @@ def test_casual_kospi_agent_turn_no_timeout(monkeypatch, tmp_path):
     assert "timed out after" not in low
     assert "try a tighter ask" not in low
     assert "research turn hit the" not in low
-    # Prefetch should have called chart_tv with resolved symbol
+    # Prefetch should have called chart (or legacy chart_tv alias) with resolved symbol
     pre_names = [t.get("name") for t in (result.tool_calls or []) if t.get("prefetched")]
-    assert "chart_tv" in pre_names, result.tool_calls
+    assert "chart" in pre_names or "chart_tv" in pre_names, result.tool_calls
     # Attachment preferred; if chart failed, text still non-timeout
     if result.attachments:
         assert Path(result.attachments[0]).is_file()

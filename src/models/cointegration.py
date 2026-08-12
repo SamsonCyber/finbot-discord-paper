@@ -20,10 +20,10 @@ References: Engle & Granger (1987), Gatev Goetzmann & Rouwenhorst (2006),
            Vidyamurthy (2004)
 """
 
-import numpy as np
-from dataclasses import dataclass
 from collections import deque
-from typing import Tuple
+from dataclasses import dataclass
+
+import numpy as np
 
 
 @dataclass
@@ -126,7 +126,7 @@ class CointegrationTracker:
         )
         return self._last
 
-    def _generate_signal(self, z: float, cointegrated: bool) -> Tuple[str, float]:
+    def _generate_signal(self, z: float, cointegrated: bool) -> tuple[str, float]:
         """Generate trading signal from spread z-score."""
         if not cointegrated:
             self._in_position = ""

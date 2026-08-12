@@ -17,7 +17,6 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from datetime import datetime
 from enum import Enum
-from typing import Dict, List, Optional
 
 
 class Verdict(str, Enum):
@@ -28,7 +27,7 @@ class Verdict(str, Enum):
     STRONG_SELL = "STRONG_SELL"
 
     @classmethod
-    def from_str(cls, s: str) -> "Verdict":
+    def from_str(cls, s: str) -> Verdict:
         s = s.upper().replace(" ", "_").strip()
         # Handle persona-specific verdict strings
         aliases = {
@@ -62,12 +61,12 @@ class Verdict(str, Enum):
 @dataclass
 class KeyLevels:
     """Price levels that define the trade thesis."""
-    support: Optional[float] = None
-    resistance: Optional[float] = None
-    entry: Optional[float] = None
-    target: Optional[float] = None
-    stop_loss: Optional[float] = None
-    invalidation: Optional[float] = None  # price that kills the thesis
+    support: float | None = None
+    resistance: float | None = None
+    entry: float | None = None
+    target: float | None = None
+    stop_loss: float | None = None
+    invalidation: float | None = None  # price that kills the thesis
 
     def to_dict(self) -> dict:
         return {k: v for k, v in {
@@ -93,8 +92,8 @@ class StructuredReport:
     conviction: float = 0.5              # 0.0 (no conviction) to 1.0 (max conviction)
     key_levels: KeyLevels = field(default_factory=KeyLevels)
     invalidation: str = ""               # text description of what flips the thesis
-    evidence: List[str] = field(default_factory=list)  # top supporting data points
-    risks: List[str] = field(default_factory=list)     # key risks identified
+    evidence: list[str] = field(default_factory=list)  # top supporting data points
+    risks: list[str] = field(default_factory=list)     # key risks identified
     narrative: str = ""                  # full free-text report (for display)
 
     def to_dict(self) -> dict:
@@ -109,7 +108,7 @@ class StructuredReport:
         }
 
     @classmethod
-    def from_json(cls, data: dict, domain: str, narrative: str = "") -> "StructuredReport":
+    def from_json(cls, data: dict, domain: str, narrative: str = "") -> StructuredReport:
         """Parse a structured report from LLM JSON output.
 
         Tolerant of missing fields and non-standard values.
@@ -179,13 +178,13 @@ class GlobalAnalysisState:
     """
     ticker: str
     timestamp: datetime = field(default_factory=datetime.now)
-    current_price: Optional[float] = None
+    current_price: float | None = None
 
     # Structured reports from each analyst / persona
-    reports: Dict[str, StructuredReport] = field(default_factory=dict)
+    reports: dict[str, StructuredReport] = field(default_factory=dict)
 
     # Synthesis output
-    consensus_verdict: Optional[Verdict] = None
+    consensus_verdict: Verdict | None = None
     consensus_confidence: float = 0.0
 
     def add_report(self, role: str, report: StructuredReport):

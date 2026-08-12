@@ -21,8 +21,8 @@ from __future__ import annotations
 import asyncio
 import logging
 import time
-from datetime import datetime, timezone, timedelta
-from typing import Callable, Optional
+from collections.abc import Callable
+from datetime import datetime, timezone
 
 log = logging.getLogger("earnings-calendar")
 
@@ -41,7 +41,7 @@ class EarningsTracker:
     def __init__(
         self,
         symbols: list[str],
-        on_earnings: Optional[Callable[[dict], None]] = None,
+        on_earnings: Callable[[dict], None] | None = None,
         poll_interval: int = 3600,  # 1 hour
     ):
         self.symbols = [s.upper() for s in symbols]

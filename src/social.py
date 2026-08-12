@@ -8,12 +8,10 @@ basic sentiment analysis.
 No API key needed — uses your existing X session cookies.
 """
 
-import json
-import re
 import asyncio
-from pathlib import Path
+import json
 from datetime import datetime
-from typing import Optional
+from pathlib import Path
 
 DATA_DIR = Path(__file__).parent.parent / "data"
 COOKIE_FILE = DATA_DIR / "x_cookies.json"

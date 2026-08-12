@@ -22,8 +22,6 @@ from __future__ import annotations
 
 import logging
 import re
-from typing import Optional
-from urllib.parse import urlencode
 
 import httpx
 
@@ -378,7 +376,7 @@ def _parse_nl_to_filters(query: str) -> str:
     # Volume / momentum keywords
     if "high volume" in query or "volume surge" in query or "unusual volume" in query:
         parts.append("ta_unusualvol_up")
-    if "oversold" in query or "rsi" in query and "low" in query:
+    if "oversold" in query or ("rsi" in query and "low" in query):
         parts.append("ta_rsi_os30")
     if "overbought" in query:
         parts.append("ta_rsi_ob70")

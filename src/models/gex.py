@@ -16,9 +16,9 @@ Above flip → mean-reverting. Below flip → trending/volatile.
 This is what SpotGamma charges $50/mo for.
 """
 
-import numpy as np
 from dataclasses import dataclass, field
-from typing import List, Optional
+
+import numpy as np
 
 
 @dataclass
@@ -36,20 +36,20 @@ class StrikeGEX:
 
 @dataclass
 class GEXProfile:
-    strikes: List[float]
-    gex_values: List[float]         # net GEX per strike
-    flip_strike: Optional[float]    # where GEX crosses zero
+    strikes: list[float]
+    gex_values: list[float]         # net GEX per strike
+    flip_strike: float | None    # where GEX crosses zero
     total_gex: float                # sum of all GEX
     regime: str                     # "POSITIVE" or "NEGATIVE"
     spot_price: float
     max_gamma_strike: float         # strike with highest absolute GEX
     # For heatmap: per-expiry breakdown
-    heatmap_data: List[StrikeGEX] = field(default_factory=list)
+    heatmap_data: list[StrikeGEX] = field(default_factory=list)
 
 
 def compute_gex(
     spot: float,
-    options_chain: List[dict],
+    options_chain: list[dict],
 ) -> GEXProfile:
     """
     Compute GEX profile from an options chain.
@@ -162,8 +162,8 @@ def generate_synthetic_chain(
     spot: float,
     n_strikes: int = 50,
     n_expirations: int = 4,
-    seed: Optional[int] = None,
-) -> List[dict]:
+    seed: int | None = None,
+) -> list[dict]:
     """Generate a synthetic options chain for simulation mode."""
     rng = np.random.RandomState(seed)
     chain = []

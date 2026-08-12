@@ -6,8 +6,9 @@ Implied move convention: 0.85 * (ATM call mid + ATM put mid) / spot.
 
 from __future__ import annotations
 
-from datetime import date, datetime, timedelta
-from typing import Any, Iterable, Mapping, Sequence
+from collections.abc import Iterable, Mapping, Sequence
+from datetime import date, datetime
+from typing import Any
 
 # Named factor for expected move from ATM straddle (industry short-hand).
 IMPLIED_MOVE_FACTOR = 0.85

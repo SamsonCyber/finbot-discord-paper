@@ -87,6 +87,8 @@ ignore = [
 "src/agent/prompts.py" = ["E501"]
 # Confusable-fold tables intentionally document Cyrillic/Greek glyphs in comments.
 "src/agent/security.py" = ["RUF003"]
+# User-facing trading hints use × as multiplication (e.g. "0.85× ATM straddle").
+"src/agent/intent.py" = ["RUF001"]
 # Homoglyph / confusable payload strings are intentional test data.
 "tests/test_security_gates.py" = ["RUF001", "RUF002", "RUF003"]
 

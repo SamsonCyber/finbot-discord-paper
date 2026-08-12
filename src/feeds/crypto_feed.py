@@ -19,8 +19,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
-import time
-from typing import Callable, Optional
+from collections.abc import Callable
 
 import httpx
 
@@ -55,15 +54,15 @@ class CryptoFeed:
 
     def __init__(
         self,
-        coins: Optional[list[str]] = None,
-        on_update: Optional[Callable[[dict], None]] = None,
+        coins: list[str] | None = None,
+        on_update: Callable[[dict], None] | None = None,
         poll_interval: int = 60,
     ):
         self.coins = coins or ["bitcoin", "ethereum", "solana"]
         self.on_update = on_update
         self.poll_interval = poll_interval
         self._running = False
-        self._client: Optional[httpx.AsyncClient] = None
+        self._client: httpx.AsyncClient | None = None
 
     def update_coins(self, coins: list[str]):
         """Live-update the coin list (use CoinGecko IDs)."""
@@ -136,7 +135,7 @@ class CryptoFeed:
 
     # ── Single-coin queries ──────────────────────────────────────────────
 
-    async def get_price(self, coin_id: str) -> Optional[dict]:
+    async def get_price(self, coin_id: str) -> dict | None:
         """Fetch current price, 24h change, market cap, volume for one coin.
 
         Returns:
@@ -201,7 +200,7 @@ class CryptoFeed:
 
         return results
 
-    async def get_sparkline(self, coin_id: str, days: int = 7) -> Optional[list[float]]:
+    async def get_sparkline(self, coin_id: str, days: int = 7) -> list[float] | None:
         """Fetch 7-day price sparkline for a coin.
 
         Returns list of USD prices (one per ~hour for 7 days).

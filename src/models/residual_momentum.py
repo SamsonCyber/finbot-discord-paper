@@ -18,10 +18,10 @@ Full Fama-French 3-factor requires SMB/HML data from Kenneth French's
 library (free CSVs) — used when available, SPY-only as fallback.
 """
 
-import numpy as np
-from dataclasses import dataclass
 from collections import deque
-from typing import Optional
+from dataclasses import dataclass
+
+import numpy as np
 
 
 @dataclass

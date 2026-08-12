@@ -14,11 +14,8 @@ from __future__ import annotations
 import os
 import threading
 import time
-from concurrent.futures import ThreadPoolExecutor, as_completed
-from datetime import datetime, timedelta
+from datetime import datetime
 from typing import Any
-
-import numpy as np
 
 # yfinance for market data
 try:
@@ -27,10 +24,6 @@ except ImportError:
     yf = None
 
 # Our quant models (already built into Raven)
-from src.models.momentum import MomentumTracker
-from src.models.mean_reversion import MeanReversionTracker
-from src.models.vwap import VWAPTracker
-from src.models.relative_volume import RelativeVolumeTracker
 
 
 def _require_yfinance():

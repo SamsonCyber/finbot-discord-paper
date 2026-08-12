@@ -6,10 +6,11 @@ Color = 1d % (red/green). Size = market cap (clamped). Nested by sector/theme.
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Sequence
+from typing import Any
 
 
 @dataclass

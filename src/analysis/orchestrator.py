@@ -30,12 +30,10 @@ import re
 import time
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Optional, Dict, List
 
 import httpx
 
 from src.analysis.toolkit import get_full_analysis_data
-
 
 # ── Analyst Definitions ──────────────────────────────────────────────
 
@@ -206,22 +204,22 @@ class AnalystReport:
     emoji: str
     report: str
     generation_time: float  # seconds
-    error: Optional[str] = None
+    error: str | None = None
 
 
 @dataclass
 class AnalysisResult:
     """Complete multi-agent analysis output."""
     ticker: str
-    analyst_reports: List[AnalystReport]
+    analyst_reports: list[AnalystReport]
     synthesis: str
     verdict: str          # BUY / SELL / HOLD
     confidence: int       # 0-100
     total_time: float     # seconds
     generated_at: str
-    data_snapshot: Dict    # raw data used
+    data_snapshot: dict    # raw data used
     model_used: str
-    error: Optional[str] = None
+    error: str | None = None
 
 
 # ── Async LLM Client ────────────────────────────────────────────────
@@ -359,7 +357,7 @@ class AnalysisOrchestrator:
             )
             analyst_tasks.append((role, task))
 
-        reports: List[AnalystReport] = []
+        reports: list[AnalystReport] = []
         for role, task in analyst_tasks:
             report = await task
             reports.append(report)
@@ -483,8 +481,8 @@ def format_report_markdown(result: AnalysisResult) -> str:
     lines.extend([
         "## Data Snapshot",
         "",
-        f"| Metric | Value |",
-        f"|--------|-------|",
+        "| Metric | Value |",
+        "|--------|-------|",
     ])
     for k, v in result.data_snapshot.items():
         lines.append(f"| {k} | {v} |")

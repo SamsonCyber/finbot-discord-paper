@@ -663,7 +663,8 @@ _SCAN_RE = re.compile(
     r"what'?s\s+(moving|surging)|top\s+(gainers|losers)|"
     r"gap\s*ups?|gap\s*downs?|short\s+squeeze\s+candidates|"
     r"golden\s+cross\s+scan|death\s+cross\s+scan|"
-    r"scan\s+for|preset\s+scan|custom\s+scan"
+    r"scan\s+for|screen\s+for|preset\s+scan|custom\s+scan|"
+    r"crypto\s+movers"
     r")\b",
     re.I,
 )

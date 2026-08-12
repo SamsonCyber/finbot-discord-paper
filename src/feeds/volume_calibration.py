@@ -26,7 +26,6 @@ import logging
 import time
 from datetime import datetime
 from pathlib import Path
-from typing import Optional
 
 log = logging.getLogger("volume-calibration")
 
@@ -200,7 +199,7 @@ class VolumeCalibrator:
 
 
 # Global instance
-_calibrator: Optional[VolumeCalibrator] = None
+_calibrator: VolumeCalibrator | None = None
 
 
 def get_calibrator() -> VolumeCalibrator:

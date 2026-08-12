@@ -28,10 +28,10 @@ import asyncio
 import json
 import os
 import time
-from collections import defaultdict, deque
+from collections import deque
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
-from typing import Callable, Optional
 
 try:
     import websockets
@@ -95,8 +95,8 @@ class VolumeAlertEngine:
         symbols: list[str] | None = None,
         api_key: str = "",
         api_secret: str = "",
-        on_alert: Optional[Callable[[VolumeAlert], None]] = None,
-        on_update: Optional[Callable[[dict], None]] = None,
+        on_alert: Callable[[VolumeAlert], None] | None = None,
+        on_update: Callable[[dict], None] | None = None,
     ):
         self.symbols = [s.upper() for s in (symbols or ["SPY", "QQQ", "AAPL", "NVDA", "TSLA", "MSFT", "AMZN", "META", "AMD", "GOOGL"])]
         self.api_key = api_key or os.environ.get("ALPACA_API_KEY", "")

@@ -17,12 +17,8 @@ Why this matters for trading:
 
 from __future__ import annotations
 
-import asyncio
 import hashlib
 import logging
-import re
-import time
-from typing import Optional, Callable
 from xml.etree import ElementTree as ET
 
 import httpx

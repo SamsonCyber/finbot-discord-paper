@@ -26,20 +26,21 @@ rallies — dampening volatility. When they're short gamma, they amplify moves.
 VPIN detects informed trading that tends to cause directional moves.
 """
 
-import numpy as np
-from dataclasses import dataclass, field
-from typing import Dict, List, Optional, Any
+from dataclasses import dataclass
 from datetime import datetime, timedelta
+from typing import Any
+
+import numpy as np
 
 
 @dataclass
 class SimulationResult:
     """Container for Monte Carlo simulation output."""
-    paths: List[List[float]]              # representative price paths for charting
-    percentiles: Dict[str, List[float]]   # {percentile_label: [value_at_each_day]}
+    paths: list[list[float]]              # representative price paths for charting
+    percentiles: dict[str, list[float]]   # {percentile_label: [value_at_each_day]}
     probability_above: float              # P(final price > current price)
     probability_below: float              # P(final price < current price)
-    expected_range: Dict[str, float]      # {low: 5th pctl, high: 95th pctl} at final day
+    expected_range: dict[str, float]      # {low: 5th pctl, high: 95th pctl} at final day
     expected_return: float                # median return as percentage
     max_drawdown_median: float            # median max drawdown across all paths
 
@@ -111,7 +112,7 @@ def run_simulation(
     days: int = 5,
     n_paths: int = 1000,
     drift: float = 0.0,
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     """
     Run a standard Monte Carlo simulation using Geometric Brownian Motion.
 
@@ -237,7 +238,7 @@ def run_simulation_with_gex(
     vpin: float,
     days: int = 5,
     n_paths: int = 1000,
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     """
     Enhanced Monte Carlo with GEX and VPIN volatility adjustments.
 
@@ -289,9 +290,9 @@ def run_simulation_with_gex(
 # ---------------------------------------------------------------------------
 
 def format_for_chart(
-    simulation_result: Dict[str, Any],
+    simulation_result: dict[str, Any],
     base_time: datetime,
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     """
     Format simulation percentiles for Lightweight Charts area series.
 

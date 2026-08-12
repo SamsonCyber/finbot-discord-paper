@@ -26,9 +26,9 @@ import asyncio
 import logging
 import os
 import time
-from datetime import datetime, timezone, date
+from collections.abc import Callable
+from datetime import date, datetime, timezone
 from pathlib import Path
-from typing import Callable, Optional
 
 import httpx
 
@@ -136,7 +136,7 @@ class EconomicCalendar:
 
     def __init__(
         self,
-        on_event: Optional[Callable[[dict], None]] = None,
+        on_event: Callable[[dict], None] | None = None,
         fred_api_key: str = "",
         poll_interval: int = 3600,  # 1 hour
     ):
@@ -254,7 +254,7 @@ class EconomicCalendar:
                             "timestamp": time.time(),
                         })
 
-    async def _get_fred_value(self, event_type: str) -> Optional[float]:
+    async def _get_fred_value(self, event_type: str) -> float | None:
         """Fetch the most recent value for the relevant FRED series.
 
         Returns None if no FRED key or the request fails — the alert

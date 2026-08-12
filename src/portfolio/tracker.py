@@ -30,7 +30,6 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Optional
 
 log = logging.getLogger("portfolio-tracker")
 
@@ -42,7 +41,7 @@ _price_cache: dict[str, tuple[float, float]] = {}
 _CACHE_TTL = 60.0  # seconds
 
 
-def _fetch_price_yf(symbol: str) -> Optional[float]:
+def _fetch_price_yf(symbol: str) -> float | None:
     """Fetch current price via yfinance. Runs in thread pool."""
     try:
         import yfinance as yf
@@ -60,7 +59,7 @@ def _fetch_price_yf(symbol: str) -> Optional[float]:
         return None
 
 
-def _get_cached_price(symbol: str) -> Optional[float]:
+def _get_cached_price(symbol: str) -> float | None:
     """Return cached price if fresh, else fetch and cache."""
     symbol = symbol.upper()
     now = time.time()
@@ -75,9 +74,9 @@ def _get_cached_price(symbol: str) -> Optional[float]:
     return price
 
 
-def _get_prices_batch(symbols: list[str]) -> dict[str, Optional[float]]:
+def _get_prices_batch(symbols: list[str]) -> dict[str, float | None]:
     """Fetch prices for multiple symbols, using cache where possible."""
-    results: dict[str, Optional[float]] = {}
+    results: dict[str, float | None] = {}
     to_fetch: list[str] = []
     now = time.time()
 
@@ -171,7 +170,7 @@ class PortfolioTracker:
         self._conn.commit()
         log.info("Added %s x %.2f @ %.2f for user %s", symbol, shares, avg_price, user_id)
 
-    def remove_position(self, user_id: str, symbol: str, shares: Optional[float] = None):
+    def remove_position(self, user_id: str, symbol: str, shares: float | None = None):
         """Remove shares from a position. If shares is None or >= held, close entirely."""
         symbol = symbol.upper()
 

@@ -21,18 +21,16 @@ Cryptographic hardening:
 - All comparisons: constant-time via hmac.compare_digest
 """
 
-import os
-import json
-import time
-import hmac
+import base64
 import hashlib
+import hmac
+import json
+import os
 import secrets
 import sqlite3
-import base64
-from pathlib import Path
-from typing import Optional, Dict, List
+import time
 from dataclasses import dataclass
-
+from pathlib import Path
 
 # ─── Configuration ───
 
@@ -172,7 +170,7 @@ def _create_token(user_id: int, username: str, role: str) -> str:
     return f"{payload_b64}.{sig}"
 
 
-def _verify_token(token: str) -> Optional[Session]:
+def _verify_token(token: str) -> Session | None:
     """
     Verify and decode a session token.
     Constant-time signature comparison via hmac.compare_digest.
@@ -314,13 +312,13 @@ class AuthDB:
         except (OSError, AttributeError):
             pass
 
-        print(f"\n  *** INITIAL ADMIN CREDENTIALS ***")
-        print(f"  Username: admin")
+        print("\n  *** INITIAL ADMIN CREDENTIALS ***")
+        print("  Username: admin")
         print(f"  Credentials written to: {creds_file}")
-        print(f"  READ THAT FILE for the password, then DELETE IT.\n")
+        print("  READ THAT FILE for the password, then DELETE IT.\n")
 
     def authenticate(self, username: str, password: str,
-                    ip_address: str = "") -> Optional[str]:
+                    ip_address: str = "") -> str | None:
         """Authenticate user. Returns session token on success, None on failure."""
         conn = self._conn()
         try:
@@ -368,7 +366,7 @@ class AuthDB:
         finally:
             conn.close()
 
-    def verify_session(self, token: str) -> Optional[Session]:
+    def verify_session(self, token: str) -> Session | None:
         """Verify a session token. Returns Session or None."""
         session = _verify_token(token)
         if not session:
@@ -397,7 +395,7 @@ class AuthDB:
             conn.close()
 
     def rotate_session_if_needed(self, token: str, session: Session,
-                                  ip_address: str = "") -> Optional[str]:
+                                  ip_address: str = "") -> str | None:
         """Rotate a session token if it's older than TOKEN_ROTATION_INTERVAL.
 
         Token rotation limits the damage window from stolen tokens. If a token
@@ -454,7 +452,7 @@ class AuthDB:
             conn.close()
 
     def register_with_invite(self, invite_code: str, username: str,
-                            password: str, ip_address: str = "") -> Optional[str]:
+                            password: str, ip_address: str = "") -> str | None:
         """Register a new user with an invite code. Returns session token or None."""
         if len(username) < 3 or len(username) > 32:
             return None
@@ -541,7 +539,7 @@ class AuthDB:
             conn.close()
 
     def create_invite(self, admin_user_id: int,
-                     expires_hours: int = 72) -> Optional[str]:
+                     expires_hours: int = 72) -> str | None:
         """Create a new invite code (~512 bits entropy). Admin only."""
         conn = self._conn()
         try:
@@ -569,7 +567,7 @@ class AuthDB:
         finally:
             conn.close()
 
-    def list_invites(self, admin_user_id: int) -> List[Dict]:
+    def list_invites(self, admin_user_id: int) -> list[dict]:
         """List all invite codes (admin only)."""
         conn = self._conn()
         try:
@@ -602,7 +600,7 @@ class AuthDB:
         finally:
             conn.close()
 
-    def list_users(self, admin_user_id: int) -> List[Dict]:
+    def list_users(self, admin_user_id: int) -> list[dict]:
         """List all users (admin only)."""
         conn = self._conn()
         try:
@@ -729,7 +727,7 @@ class AuthDB:
             conn.close()
 
     def get_audit_log(self, admin_user_id: int,
-                     limit: int = 100) -> List[Dict]:
+                     limit: int = 100) -> list[dict]:
         """Get recent audit log entries (admin only)."""
         conn = self._conn()
         try:
@@ -775,8 +773,8 @@ class AuthDB:
         finally:
             conn.close()
 
-    def _audit(self, conn: sqlite3.Connection, user_id: Optional[int],
-              username: Optional[str], action: str,
+    def _audit(self, conn: sqlite3.Connection, user_id: int | None,
+              username: str | None, action: str,
               details: str = "", ip_address: str = ""):
         """Write an audit log entry."""
         conn.execute(
@@ -788,7 +786,7 @@ class AuthDB:
 
 
 # Singleton
-_auth_db: Optional[AuthDB] = None
+_auth_db: AuthDB | None = None
 
 
 def get_auth_db() -> AuthDB:
@@ -846,11 +844,11 @@ def reset_admin_password() -> str:
         except (OSError, AttributeError):
             pass
 
-        print(f"\n  *** ADMIN PASSWORD RESET ***")
-        print(f"  Username: admin")
+        print("\n  *** ADMIN PASSWORD RESET ***")
+        print("  Username: admin")
         print(f"  Credentials written to: {creds_file}")
-        print(f"  All previous admin sessions revoked.")
-        print(f"  READ THAT FILE for the password, then DELETE IT.\n")
+        print("  All previous admin sessions revoked.")
+        print("  READ THAT FILE for the password, then DELETE IT.\n")
 
         return new_password
     finally:

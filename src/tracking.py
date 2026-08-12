@@ -658,11 +658,10 @@ def fill_ensemble_outcomes():
     Fetches current prices and computes whether the prediction was correct.
     Returns number of outcomes filled.
     """
+    import logging
     from datetime import datetime
 
     import yfinance as yf
-
-    import logging
 
     logger = logging.getLogger(__name__)
 

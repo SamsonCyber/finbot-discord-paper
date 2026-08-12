@@ -4,6 +4,9 @@ from __future__ import annotations
 
 from src.analysis.toolkit import get_news, normalize_yfinance_news_item
 
+# Historical test name; implementation is normalize_yfinance_news_item.
+parse_yfinance_news_article = normalize_yfinance_news_item
+
 
 def test_parse_nested_yfinance_content():
     raw = {
@@ -76,53 +79,36 @@ def test_get_news_uses_nested_shape(monkeypatch):
         def __init__(self, _t):
             self.news = nested
 
-    import src.analysis.toolkit as tk
+    import src.analysis.news as news_mod
 
-    monkeypatch.setattr(tk, "yf", type("Y", (), {"Ticker": staticmethod(lambda t: _FakeTicker(t))})())
+    monkeypatch.setattr(
+        news_mod, "yf", type("Y", (), {"Ticker": staticmethod(lambda t: _FakeTicker(t))})()
+    )
 
     out = get_news("NVDA", max_items=5)
     assert out["news_count"] >= 2
-    assert out["data_quality"] == "ok"
+    assert out.get("source") == "yfinance"
+    assert out.get("error") is None
     titles = [a["title"] for a in out["articles"]]
     assert "Headline one about NVDA" in titles
     assert all(a["title"] for a in out["articles"])
 
 
-def test_get_news_empty_titles_trigger_fallback(monkeypatch):
-    """Old bug: count>0 but empty titles → must not report usable news without fill."""
+def test_get_news_empty_titles_yield_zero_count(monkeypatch):
+    """Blank titles never count as usable news (normalize drops them)."""
 
     class _FakeTicker:
         def __init__(self, _t):
             # Nested missing titles → parse fails
             self.news = [{"id": "x", "content": {"title": ""}}]
 
-    import src.analysis.toolkit as tk
+    import src.analysis.news as news_mod
 
-    monkeypatch.setattr(tk, "yf", type("Y", (), {"Ticker": staticmethod(lambda t: _FakeTicker(t))})())
     monkeypatch.setattr(
-        tk,
-        "_google_news_rss_fallback",
-        lambda ticker, max_items=8: [
-            {
-                "title": f"{ticker} RSS headline A",
-                "publisher": "google_news",
-                "link": "https://news.google.com/a",
-                "published": "2026-08-09 12:00",
-                "type": "STORY",
-                "summary": "",
-            },
-            {
-                "title": f"{ticker} RSS headline B",
-                "publisher": "google_news",
-                "link": "https://news.google.com/b",
-                "published": "2026-08-09 13:00",
-                "type": "STORY",
-                "summary": "",
-            },
-        ],
+        news_mod, "yf", type("Y", (), {"Ticker": staticmethod(lambda t: _FakeTicker(t))})()
     )
 
     out = get_news("TSLA", max_items=5)
-    assert out["news_count"] >= 2
-    assert out["source"] == "google_news_rss"
-    assert all(a["title"] for a in out["articles"])
+    assert out["news_count"] == 0
+    assert out["articles"] == []
+    assert out["source"] == "yfinance"

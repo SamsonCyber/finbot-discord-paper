@@ -7,8 +7,6 @@ import re
 from pathlib import Path
 from types import SimpleNamespace
 
-import pytest
-
 from src.agent.news_rail import (
     EARNINGS_SANITY_THEATER,
     articles_from_tool_result,
@@ -285,3 +283,40 @@ def test_no_mangled_agent_self_imports_in_hot_path():
         if isinstance(node, (ast.Import, ast.ImportFrom)):
             mod = getattr(node, "module", None) or ""
             assert "agent.self" not in mod, mod
+
+
+# ── SEC slim-filings extraction (loop_prefetch._fmt_slim_filings) ────
+
+
+def test_fmt_slim_filings_formats_and_caps():
+    from src.agent.loop_prefetch import _fmt_slim_filings
+
+    filings = [
+        {"form": "8-K", "filed": "2026-08-01", "summary": "q2 earnings release"},
+        {"form": "10-Q", "filed": "2026-07-15", "summary": "quarterly report"},
+        {"form": "13F-HR", "filed": "2026-07-01", "summary": None},
+        {},
+        {"form": "8-K", "filed": "2026-06-01", "summary": "fifth filing"},
+        {"form": "8-K", "filed": "2026-05-01", "summary": "sixth over cap"},
+    ]
+    slim = _fmt_slim_filings(filings)
+    # caps at 4, skips non-dict entries
+    assert len(slim) == 4
+    assert slim[0] == "8-K 2026-08-01 q2 earnings release"
+    assert slim[1].startswith("10-Q")
+    # missing summary falls back to description
+    assert "13F-HR 2026-07-01" in slim[2]
+    # 50-char truncation on long summary
+    long = _fmt_slim_filings([{"form": "8-K", "filed": "2026-08-02", "summary": "x" * 100}])
+    assert len(long[0]) <= 70  # form+date+50 chars
+
+
+def test_fmt_slim_filings_empty_input():
+    from src.agent.loop_prefetch import _fmt_slim_filings
+
+    assert _fmt_slim_filings([]) == []
+    # Non-dict entries are skipped; empty dicts pass the isinstance gate and
+    # yield "None" (trailing space stripped by .strip(), faithful to original).
+    assert _fmt_slim_filings([{}, {"form": "10-Q"}]) == ["None", "10-Q"]
+    assert _fmt_slim_filings([{"form": "8-K", "filed": "2026-01-01"}]) == ["8-K 2026-01-01"]
+

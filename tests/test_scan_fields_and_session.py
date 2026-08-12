@@ -12,8 +12,6 @@ Domain moves:
 from __future__ import annotations
 
 import pandas as pd
-import pytest
-
 
 # ── discover / sort (offline) ─────────────────────────────────────────
 
@@ -207,8 +205,9 @@ def test_registry_discover_scan_fields():
     from src.agent.tools.registry import ToolRegistry
 
     reg = ToolRegistry()
-    assert "discover_scan_fields" in reg.names()
-    assert "run_crypto_scan" in reg.names()
+    # Owner-tier tools (not on friend surface).
+    assert "discover_scan_fields" in reg.names(is_owner=True)
+    assert "run_crypto_scan" in reg.names(is_owner=True)
 
     res = reg.call("discover_scan_fields", {"query": "volume", "limit": 10}, is_owner=True)
     assert isinstance(res, dict), res
@@ -225,7 +224,7 @@ def test_registry_run_crypto_scan_soft_fail_or_rows():
     from src.agent.tools.registry import ToolRegistry
 
     reg = ToolRegistry()
-    assert "run_crypto_scan" in reg.names()
+    assert "run_crypto_scan" in reg.names(is_owner=True)
     res = reg.call("run_crypto_scan", {"limit": 5}, is_owner=True)
     assert isinstance(res, dict)
     body = res.get("value") if isinstance(res.get("value"), dict) else res

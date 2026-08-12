@@ -2,10 +2,7 @@
 
 from __future__ import annotations
 
-import json
 from pathlib import Path
-
-import pytest
 
 
 def test_representative_args_include_chart_ticker():
@@ -60,6 +57,7 @@ def test_honesty_chart_image_ready_pass():
 def test_finnhub_code_parser_accepts_transaction_code():
     """Structural: get_insider_trades parses transactionCode P/S (not only transactionType)."""
     import inspect
+
     from src.feeds import scanner_context as sc
 
     src = inspect.getsource(sc.get_insider_trades)

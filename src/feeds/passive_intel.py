@@ -27,13 +27,10 @@ import logging
 import math
 import os
 import sqlite3
-import threading
 import time
 from collections import deque
-from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import datetime
 from pathlib import Path
-from typing import Optional
 from zoneinfo import ZoneInfo
 
 import numpy as np

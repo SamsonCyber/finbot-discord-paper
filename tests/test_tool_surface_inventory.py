@@ -7,7 +7,6 @@ from __future__ import annotations
 
 from src.agent.tiers import (
     FORBIDDEN,
-    FRIEND_TOOLS,
     OWNER_ONLY,
     SURFACE_HIDDEN,
     get_tool_tier,

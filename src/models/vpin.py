@@ -18,10 +18,10 @@ This is the circuit breaker. In zostaff's simulation,
 VPIN saved 11 sessions from informed flow running him over.
 """
 
-import numpy as np
-from dataclasses import dataclass, field
-from typing import List
 from collections import deque
+from dataclasses import dataclass
+
+import numpy as np
 
 
 @dataclass

@@ -13,11 +13,8 @@ When a user submits a bug report, this spawns a Claude Code subprocess that:
 import asyncio
 import json
 import logging
-import subprocess
 import tempfile
-import time
 from pathlib import Path
-from typing import Optional
 
 log = logging.getLogger("bugfix-agent")
 
@@ -169,7 +166,7 @@ def _read_report(report_path: Path, feedback_id: int) -> dict:
         "files_changed": [],
         "test_added": None,
         "test_result": "not-applicable",
-        "recommendation": "Manual investigation needed. Check /tmp/bugfix_output_{}.txt for raw agent output.".format(feedback_id),
+        "recommendation": f"Manual investigation needed. Check /tmp/bugfix_output_{feedback_id}.txt for raw agent output.",
     }
 
     if not report_path.exists():

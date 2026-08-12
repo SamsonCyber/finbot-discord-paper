@@ -26,9 +26,8 @@ import asyncio
 import logging
 import os
 import time
-from datetime import datetime, timezone
+from collections.abc import Callable
 from pathlib import Path
-from typing import Callable, Optional
 
 import httpx
 
@@ -65,7 +64,7 @@ class OptionsScanner:
     def __init__(
         self,
         symbols: list[str],
-        on_unusual: Optional[Callable[[dict], None]] = None,
+        on_unusual: Callable[[dict], None] | None = None,
         poll_interval: int = 300,  # 5 minutes
     ):
         self.symbols = [s.upper() for s in symbols][:30]

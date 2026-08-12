@@ -13,8 +13,8 @@ Runs on CPU, ~1s per forecast. Supports batching for walk-forward efficiency.
 from __future__ import annotations
 
 import logging
+
 import numpy as np
-from typing import Optional
 
 log = logging.getLogger(__name__)
 
@@ -29,8 +29,8 @@ def _get_model():
     if _model is not None:
         return _model
 
-    import torch
     import timesfm
+    import torch
 
     torch.set_float32_matmul_precision("high")
     log.info("Loading TimesFM 2.5 200M...")

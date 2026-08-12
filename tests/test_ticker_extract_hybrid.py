@@ -11,7 +11,6 @@ import pytest
 from src.agent.intent import BANTER, classify_intent
 from src.agent.safe_ticker import extract_tickers, is_stop_ticker
 
-
 # ── negatives: English ALL-CAPS must not become tickers ───────────────
 
 

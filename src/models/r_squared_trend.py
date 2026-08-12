@@ -15,9 +15,10 @@ Also useful as a standalone filter:
     Low R-squared = no trend, prefer mean reversion strategies
 """
 
-import numpy as np
-from dataclasses import dataclass
 from collections import deque
+from dataclasses import dataclass
+
+import numpy as np
 
 
 @dataclass

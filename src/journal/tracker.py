@@ -8,11 +8,8 @@ Builds a personal track record showing what works for each user.
 
 import json
 import time
-import os
+from dataclasses import asdict, dataclass
 from pathlib import Path
-from typing import List, Dict, Optional
-from dataclasses import dataclass, field, asdict
-
 
 DATA_DIR = Path("data/journal")
 
@@ -25,14 +22,14 @@ class Prediction:
     ticker: str
     direction: str            # LONG or SHORT
     entry_price: float
-    signal_state: Dict        # signal readings at time of prediction
+    signal_state: dict        # signal readings at time of prediction
     horizon_minutes: int      # minutes until outcome check
     timestamp: str            # ISO format
     status: str = "open"      # open, resolved
-    exit_price: Optional[float] = None
-    actual_return: Optional[float] = None
-    outcome: Optional[str] = None     # correct, wrong
-    post_mortem: Optional[str] = None
+    exit_price: float | None = None
+    actual_return: float | None = None
+    outcome: str | None = None     # correct, wrong
+    post_mortem: str | None = None
 
 
 @dataclass
@@ -54,7 +51,7 @@ def _journal_path(user_id: int) -> Path:
     return DATA_DIR / f"user_{user_id}.json"
 
 
-def _load_predictions(user_id: int) -> List[dict]:
+def _load_predictions(user_id: int) -> list[dict]:
     path = _journal_path(user_id)
     if path.exists():
         try:
@@ -64,13 +61,13 @@ def _load_predictions(user_id: int) -> List[dict]:
     return []
 
 
-def _save_predictions(user_id: int, predictions: List[dict]):
+def _save_predictions(user_id: int, predictions: list[dict]):
     path = _journal_path(user_id)
     path.write_text(json.dumps(predictions, indent=2))
 
 
 def record_prediction(user_id: int, ticker: str, direction: str,
-                     entry_price: float, signal_state: Dict,
+                     entry_price: float, signal_state: dict,
                      horizon_minutes: int = 20) -> Prediction:
     """
     Record a new prediction.
@@ -150,7 +147,7 @@ def resolve_predictions(user_id: int) -> int:
     return resolved_count
 
 
-def get_predictions(user_id: int) -> List[dict]:
+def get_predictions(user_id: int) -> list[dict]:
     """Get all predictions for a user."""
     return _load_predictions(user_id)
 
@@ -170,7 +167,7 @@ def get_track_record(user_id: int) -> TrackRecord:
     avg_return = sum(returns) / len(returns) if returns else 0
 
     # Best/worst ticker
-    ticker_stats: Dict[str, list] = {}
+    ticker_stats: dict[str, list] = {}
     for p in resolved:
         t = p['ticker']
         ticker_stats.setdefault(t, []).append(1 if p['outcome'] == 'correct' else 0)

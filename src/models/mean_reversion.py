@@ -13,9 +13,10 @@ One of the two proven "risk premia" in quantitative finance.
 Uses multiple lookback windows for confirmation.
 """
 
-import numpy as np
-from dataclasses import dataclass
 from collections import deque
+from dataclasses import dataclass
+
+import numpy as np
 
 
 @dataclass

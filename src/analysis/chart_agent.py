@@ -25,7 +25,6 @@ import re
 import time
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Optional, List
 
 import httpx
 
@@ -217,20 +216,20 @@ Markets trend up ~55% of days. Default to SIDEWAYS not bearish without clear low
 class ChartAnalysis:
     """Structured output from chart pattern analysis."""
     ticker: str
-    patterns: List[dict]          # [{name, type, confidence, description, price_levels}]
-    support_levels: List[float]
-    resistance_levels: List[float]
+    patterns: list[dict]          # [{name, type, confidence, description, price_levels}]
+    support_levels: list[float]
+    resistance_levels: list[float]
     trend: str                    # UPTREND, DOWNTREND, SIDEWAYS, BREAKOUT, BREAKDOWN
     trend_strength: str           # STRONG, MODERATE, WEAK
     key_observation: str          # one-sentence summary
     trade_setup: str              # actionable setup if any
     risk_level: str               # LOW, MEDIUM, HIGH
     generation_time: float
-    error: Optional[str] = None
+    error: str | None = None
     # Token analysis (populated when tokenizer is available)
-    token_sequence: Optional[List[str]] = None    # recent token names
-    token_pattern: Optional[str] = None           # named multi-candle pattern
-    token_trend_bias: Optional[dict] = None       # {bullish_prob, bearish_prob, neutral_prob, n, direction}
+    token_sequence: list[str] | None = None    # recent token names
+    token_pattern: str | None = None           # named multi-candle pattern
+    token_trend_bias: dict | None = None       # {bullish_prob, bearish_prob, neutral_prob, n, direction}
 
 
 # ── Chart Agent ─────────────────────────────────────────────────────
@@ -548,7 +547,7 @@ Respond with the JSON object."""
         # Fallback: regex extraction from freeform text
         return self._regex_fallback(ticker, raw, elapsed)
 
-    def _try_json_parse(self, raw: str) -> Optional[dict]:
+    def _try_json_parse(self, raw: str) -> dict | None:
         """Attempt to extract and parse JSON from LLM response."""
         text = raw.strip()
 
@@ -1201,7 +1200,7 @@ async def multi_timeframe_chart(
     footer_lines = [
         "",
         "—",
-        f"**Data check** (deterministic, not LLM):",
+        "**Data check** (deterministic, not LLM):",
         f"Current: ${current_price:.2f}  •  Resistance above: {res_str}  •  Support below: {sup_str}",
         f"Narrative model: `{backend_tag}`",
     ]

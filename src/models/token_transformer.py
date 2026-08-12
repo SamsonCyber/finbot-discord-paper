@@ -32,7 +32,6 @@ from __future__ import annotations
 import logging
 import time
 from pathlib import Path
-from typing import Optional
 
 import numpy as np
 
@@ -42,7 +41,7 @@ try:
     import torch
     import torch.nn as nn
     import torch.nn.functional as F
-    from torch.utils.data import Dataset, DataLoader
+    from torch.utils.data import DataLoader, Dataset
     HAS_TORCH = True
 except ImportError:
     HAS_TORCH = False
@@ -209,7 +208,7 @@ def train_token_transformer(
     batch_size: int = 64,
     lr: float = 3e-4,
     device: str = "auto",
-) -> "TokenTransformer":
+) -> TokenTransformer:
     """Train a token transformer on candle token sequences.
 
     Args:
@@ -298,7 +297,7 @@ def train_token_transformer(
 
 # ── Save/Load ───────────────────────────────────────────────────────
 
-def save_transformer(model: "TokenTransformer", path: Optional[Path] = None) -> Path:
+def save_transformer(model: TokenTransformer, path: Path | None = None) -> Path:
     """Save trained transformer to disk."""
     if not HAS_TORCH:
         raise ImportError("PyTorch required")
@@ -320,7 +319,7 @@ def save_transformer(model: "TokenTransformer", path: Optional[Path] = None) -> 
     return path
 
 
-def load_transformer(path: Optional[Path] = None, device: str = "auto") -> Optional["TokenTransformer"]:
+def load_transformer(path: Path | None = None, device: str = "auto") -> TokenTransformer | None:
     """Load a trained transformer from disk."""
     if not HAS_TORCH:
         return None
@@ -428,7 +427,7 @@ def evaluate_transformer_walkforward(
         token_seqs_test[sym] = valid_ids
 
     # Train transformer
-    print(f"\nTraining transformer...")
+    print("\nTraining transformer...")
     model = train_token_transformer(
         token_seqs_train,
         vocab_size=tokenizer.k,

@@ -186,6 +186,28 @@ _PRICE_CLAIM_RE = re.compile(
 )
 
 
+def _is_stop_ticker(token: str) -> bool:
+    """True if safe_ticker marks token as a stop word (SEC/TA/single-letter noise)."""
+    try:
+        from src.agent.safe_ticker import is_stop_ticker
+
+        return is_stop_ticker(token)
+    except Exception as e:
+        log.debug("safe_ticker stop check skipped: %s", e)
+        return False
+
+
+def _resolve_symbol(sym: str) -> str:
+    """Resolve data symbol via safe_ticker, falling back to identity on dependency failure."""
+    try:
+        from src.agent.safe_ticker import resolve_data_symbol
+
+        return resolve_data_symbol(sym) or sym
+    except Exception as e:
+        log.debug("safe_ticker resolve skipped: %s", e)
+        return sym
+
+
 def _is_price_claim_token(token: str) -> bool:
     """False for English / SEC / TA words that are not equity tickers."""
     t = (token or "").strip().upper()
@@ -193,13 +215,8 @@ def _is_price_claim_token(token: str) -> bool:
         return bool(t)
     if t in _PRICE_CLAIM_STOP:
         return False
-    try:
-        from src.agent.safe_ticker import is_stop_ticker
-
-        if is_stop_ticker(t):
-            return False
-    except Exception as e:
-        log.debug("safe_ticker stop check skipped: %s", e)
+    if _is_stop_ticker(t):
+        return False
     # Single-letter tokens are almost never intentional price subjects here
     if len(t) == 1:
         return False
@@ -255,13 +272,7 @@ def ungrounded_price_claims(
     if not text:
         return []
     grounded = tickers_with_price_from_tools(used_tools)
-    try:
-        from src.agent.safe_ticker import resolve_data_symbol
-
-        grounded_resolved = {resolve_data_symbol(t) or t for t in grounded} | set(grounded)
-    except Exception as e:
-        log.debug("grounded resolve set failed: %s", e)
-        grounded_resolved = set(grounded)
+    grounded_resolved = {_resolve_symbol(t) for t in grounded} | set(grounded)
 
     claims: list[tuple[str, str, str]] = []
     for m in _PRICE_CLAIM_RE.finditer(text):
@@ -276,21 +287,14 @@ def ungrounded_price_claims(
             pv = float(price)
         except ValueError:
             continue
-        # Reject pure integers that look like form numbers / share counts without $
-        # when the match used @/at without dollar — still allow AAPL at 12.5
+        # Reject pure integers that look like share counts / form numbers when
+        # the match used @/at without $ — still allow AAPL at 12.5 and low ints.
         full = m.group(0)
         has_dollar = "$" in full
-        if not has_dollar and pv >= 1000 and pv == int(pv):
-            # AAPL at 1500 could be real; AAPL at 50000 share counts — keep if decimals none and huge
-            if pv >= 10_000:
-                continue
-        try:
-            from src.agent.safe_ticker import resolve_data_symbol
-
-            resolved = resolve_data_symbol(ticker) or ticker
-        except Exception as e:
-            log.debug("ticker resolve for grounding skipped: %s", e)
-            resolved = ticker
+        # AAPL at 50000 is a share count, not a price claim (handles decimals-none).
+        if not has_dollar and pv >= 10_000 and pv == int(pv):
+            continue
+        resolved = _resolve_symbol(ticker)
         if ticker in grounded_resolved or resolved in grounded_resolved:
             continue
         if ticker in _INDEX_TICKERS and (_INDEX_TICKERS & grounded_resolved):

@@ -15,7 +15,6 @@ Preset Categories:
 
 from tradingview_screener import Query, col
 
-
 # ─── VIX Regime Adaptation ───
 
 _vix_cache = {'value': None, 'ts': 0}
@@ -28,7 +27,7 @@ def _get_vix_regime():
         return _vix_cache['value']
 
     try:
-        count, df = Query().select('close').where(col('name').isin(['VIX'])).limit(1).get_scanner_data()
+        _count, df = Query().select('close').where(col('name').isin(['VIX'])).limit(1).get_scanner_data()
         vix = float(df['close'].iloc[0]) if len(df) > 0 else 20.0
     except Exception:
         vix = 20.0
@@ -355,18 +354,41 @@ def get_preset_meta():
     return PRESET_META
 
 
+# Optional DI for offline tests / alternate backends (Query -> (count, df)).
+_exec_query_fn = None
+
+
+def _exec_query(query):
+    """Run a tradingview Query, honoring optional _exec_query_fn inject."""
+    fn = _exec_query_fn
+    if callable(fn):
+        return fn(query)
+    return query.get_scanner_data()
+
+
 def run_custom_scan(
     min_market_cap: float = 1e9,
     min_rel_volume: float = 1.0,
-    min_change_pct: float = None,
-    max_change_pct: float = None,
-    min_rsi: float = None,
-    max_rsi: float = None,
+    min_change_pct: float | None = None,
+    max_change_pct: float | None = None,
+    min_rsi: float | None = None,
+    max_rsi: float | None = None,
     sort_by: str = 'relative_volume_10d_calc',
     limit: int = 25,
 ) -> dict:
     """Run a custom scan with user-defined filters."""
     try:
+        sort_warning = None
+        try:
+            from src.feeds.scan_fields import normalize_sort_by
+
+            resolved_sort, sort_warning = normalize_sort_by(sort_by)
+            if resolved_sort:
+                sort_by = resolved_sort
+        except Exception:
+            # Keep caller sort_by if normalizer unavailable.
+            pass
+
         q = Query().select(*SCAN_FIELDS)
         filters = [col('market_cap_basic') > min_market_cap]
 
@@ -385,8 +407,12 @@ def run_custom_scan(
         q = q.order_by(sort_by, ascending=False)
         q = q.limit(limit)
 
-        count, df = q.get_scanner_data()
-        return _format_df(df, 'custom', count)
+        count, df = _exec_query(q)
+        out = _format_df(df, 'custom', count)
+        out["sort_by"] = sort_by
+        if sort_warning:
+            out["sort_warning"] = sort_warning
+        return out
     except Exception as e:
         return {'error': str(e), 'rows': [], 'columns': []}
 
@@ -395,7 +421,7 @@ def run_custom_scan(
 
 def _scan_volume_surge(limit):
     """Stocks with 2x+ relative volume — institutional activity indicator."""
-    return (
+    q = (
         Query()
         .select(*SCAN_FIELDS)
         .where(
@@ -405,8 +431,8 @@ def _scan_volume_surge(limit):
         )
         .order_by('relative_volume_10d_calc', ascending=False)
         .limit(limit)
-        .get_scanner_data()
     )
+    return _exec_query(q)
 
 
 def _scan_dark_accumulation(limit):
@@ -750,7 +776,7 @@ def _scan_accumulation(limit):
 def _scan_quality_momentum(limit):
     """High-quality small/mid caps with positive momentum — companies worth owning that are starting to move.
     Filters for profitable companies with good margins, reasonable valuation, and early technical momentum."""
-    regime = _get_vix_regime()
+    _get_vix_regime()  # warm the 5-min VIX regime cache
     return (
         Query()
         .select(*SCAN_FIELDS)
@@ -1233,7 +1259,7 @@ def _scan_qullamaggie(limit):
     # Pass 1: pull all stocks with perfect MA stacking + $1B+ market cap
     # The MA stacking requirement alone is very selective
     try:
-        count, df = (
+        _count, df = (
             Query()
             .select(*SCAN_FIELDS)
             .where(
@@ -1311,7 +1337,7 @@ def _scan_pullback_8w(limit):
     import pandas as pd
 
     try:
-        count, df = (
+        _count, df = (
             Query()
             .select(*SCAN_FIELDS)
             .where(

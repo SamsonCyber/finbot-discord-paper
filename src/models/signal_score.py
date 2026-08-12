@@ -16,8 +16,7 @@ signals, so the user can see WHY the score is what it is.
 
 import math
 from collections import deque
-from dataclasses import dataclass, field
-from typing import Dict, List
+from dataclasses import dataclass
 
 
 @dataclass
@@ -35,9 +34,9 @@ class CompositeSignal:
     score: float                            # 0-10
     direction: str                          # "BULLISH" / "BEARISH" / "NEUTRAL"
     confidence: str                         # "HIGH" / "MEDIUM" / "LOW"
-    breakdown: List[MetricContribution]     # per-metric details
-    top_bullish: List[str]                  # top 3 bullish factors
-    top_bearish: List[str]                  # top 3 bearish factors
+    breakdown: list[MetricContribution]     # per-metric details
+    top_bullish: list[str]                  # top 3 bullish factors
+    top_bearish: list[str]                  # top 3 bearish factors
     signal_agreement: bool = True           # Agent0 S1: momentum+VWAP+anti-MR agree
 
 
@@ -96,7 +95,7 @@ class SignalScorer:
         # Per-user weights take priority (handled inside get_weights)
         if self._symbol:
             try:
-                from src.backtesting.optimized_weights import get_weights, get_strategy, get_filters
+                from src.backtesting.optimized_weights import get_filters, get_strategy, get_weights
                 optimized = get_weights(self._symbol, user_id=user_id)
                 if optimized:
                     self.set_weights(optimized)
@@ -105,7 +104,7 @@ class SignalScorer:
             except Exception:
                 pass  # Fall back to defaults
 
-    def set_weights(self, new_weights: Dict[str, float]):
+    def set_weights(self, new_weights: dict[str, float]):
         """Update signal weights (called by auto-research optimizer)."""
         # Only update keys that exist in DEFAULT_WEIGHTS
         for k in self.DEFAULT_WEIGHTS:
@@ -116,7 +115,7 @@ class SignalScorer:
         if total > 0:
             self.WEIGHTS = {k: v / total for k, v in self.WEIGHTS.items()}
 
-    def get_weights(self) -> Dict[str, float]:
+    def get_weights(self) -> dict[str, float]:
         """Get current weights."""
         return dict(self.WEIGHTS)
 

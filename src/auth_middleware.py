@@ -11,16 +11,14 @@ Provides:
 
 import os
 import time
-import json
 from collections import defaultdict
-from typing import Optional
 
-from fastapi import Request, WebSocket, HTTPException, Depends
+from fastapi import Depends, HTTPException, Request, WebSocket
 from fastapi.responses import JSONResponse
-from starlette.middleware.base import BaseHTTPMiddleware
 from pydantic import BaseModel, field_validator
+from starlette.middleware.base import BaseHTTPMiddleware
 
-from src.auth import get_auth_db, AuthDB, Session
+from src.auth import Session, get_auth_db
 
 # Cookie secure flag — True when behind HTTPS (Caddy), False for local dev
 COOKIE_SECURE = os.environ.get("HTTPS_ENABLED", "").lower() in ("1", "true", "yes")
@@ -234,7 +232,7 @@ def _get_client_ip(request: Request) -> str:
     return "unknown"
 
 
-def _extract_token(request: Request) -> Optional[str]:
+def _extract_token(request: Request) -> str | None:
     """Extract auth token from cookie or Authorization header."""
     # Check cookie first (browser sessions)
     token = request.cookies.get("raven_token")
@@ -249,7 +247,7 @@ def _extract_token(request: Request) -> Optional[str]:
     return None
 
 
-def _extract_ws_token(websocket: WebSocket) -> Optional[str]:
+def _extract_ws_token(websocket: WebSocket) -> str | None:
     """Extract auth token from WebSocket query parameter or cookie.
     NOTE (CWE-598): Token in URL query params is logged by proxies and browser
     history. This is a known tradeoff — WebSocket doesn't support custom headers
@@ -267,7 +265,7 @@ def _extract_ws_token(websocket: WebSocket) -> Optional[str]:
 
 # ─── Localhost Detection ───
 
-def _is_localhost(host: Optional[str]) -> bool:
+def _is_localhost(host: str | None) -> bool:
     """Check if a client host is any form of localhost.
 
     Windows + uvicorn can report the loopback address in multiple forms:
@@ -339,7 +337,7 @@ async def require_admin(session: Session = Depends(require_auth)) -> Session:
     return session
 
 
-def verify_ws_auth(websocket: WebSocket) -> Optional[Session]:
+def verify_ws_auth(websocket: WebSocket) -> Session | None:
     """Verify WebSocket authentication. Returns Session or None."""
     # NOTE: Localhost bypass removed (security audit 2026-03-24).
     token = _extract_ws_token(websocket)

@@ -2,11 +2,15 @@
 
 from __future__ import annotations
 
+from types import SimpleNamespace
+
 from src.agent.intent import SCAN, classify_intent
+from src.agent.loop_prefetch import PrefetchRunner
 from src.agent.scan_request import (
     format_scan_prefetch_block,
     infer_scan_request,
 )
+from src.agent.turn_state import TurnState
 
 
 def test_infer_oversold():
@@ -88,38 +92,61 @@ def test_classify_scan_meta_still_list_only():
     assert i.path_steps == ("list_scan_presets",)
 
 
-def test_prefetch_scan_run_calls_tool(monkeypatch):
-    """Loop prefetch invokes run_scan with inferred preset (no live TV)."""
-    from src.agent import loop as loop_mod
+class _FakeTools:
+    def __init__(self) -> None:
+        self.calls: list[tuple[str, dict]] = []
 
-    calls: list[tuple[str, dict]] = []
-
-    class FakeTools:
-        def call(self, name, args, is_owner=False):
-            calls.append((name, dict(args or {})))
-            return {
-                "tool": name,
-                "value": {
-                    "ok": True,
-                    "results": [{"ticker": "ZZZ", "price": 1.0, "change": 1.0}],
-                },
+    def call(self, name, args, is_owner=False):
+        self.calls.append((name, dict(args or {})))
+        return {
+            "value": {
+                "ok": True,
+                "results": [
+                    {"ticker": "ZZZ", "price": 1.0, "change": 1.0, "rel_volume": 2.0, "rsi": 60}
+                ],
             }
+        }
 
-    # Build a minimal ResearchAgent-like object if needed — call the nested
-    # function by simulating the prefetch body via public helpers + FakeTools.
-    from src.agent.scan_request import format_scan_prefetch_block, infer_scan_request
 
-    req = infer_scan_request("volume surge please")
-    assert req["preset"] == "volume_surge"
-    tools = FakeTools()
-    res = tools.call("run_scan", {"preset": req["preset"], "limit": 12}, is_owner=True)
-    val = res["value"]
-    ground = format_scan_prefetch_block(
-        mode="equity",
-        preset=req["preset"],
-        tool_name="run_scan",
-        payload=val,
+def _turn(text: str, kind: str = SCAN, path: str = "scan") -> TurnState:
+    return TurnState(
+        agent=SimpleNamespace(tools=_FakeTools()),
+        user_id=1,
+        text=text,
+        intent=SimpleNamespace(kind=kind, path=path),
+        is_owner=True,
+        messages=[],
     )
-    assert calls == [("run_scan", {"preset": "volume_surge", "limit": 12})]
-    assert "ZZZ" in ground
-    assert "ResearchAgent" in dir(loop_mod) or "AgentTurnResult" in dir(loop_mod)
+
+
+def test_prefetch_scan_run_forces_equity_scan():
+    st = _turn("volume surge please")
+    PrefetchRunner(st).prefetch_scan_run()
+    tools = st.agent.tools
+    assert tools.calls == [("run_scan", {"preset": "volume_surge", "limit": 12})]
+    assert st.used_tools[-1]["name"] == "run_scan"
+    assert st.used_tools[-1]["prefetched"] is True
+    ground = st.messages[-1]["content"]
+    assert "SCAN PREFETCH" in ground and "ZZZ" in ground
+
+
+def test_prefetch_scan_run_crypto_uses_crypto_tool():
+    st = _turn("crypto movers")
+    PrefetchRunner(st).prefetch_scan_run()
+    tools = st.agent.tools
+    assert tools.calls == [("run_crypto_scan", {"limit": 12})]
+    assert st.used_tools[-1]["name"] == "run_crypto_scan"
+
+
+def test_prefetch_scan_run_skips_catalog_meta():
+    st = _turn("what scanners do you have", path="scan_meta")
+    PrefetchRunner(st).prefetch_scan_run()
+    assert st.agent.tools.calls == []
+    assert st.messages == []
+
+
+def test_prefetch_scan_run_skips_non_scan_intent():
+    st = _turn("hello there", kind="banter")
+    PrefetchRunner(st).prefetch_scan_run()
+    assert st.agent.tools.calls == []
+    assert st.messages == []
