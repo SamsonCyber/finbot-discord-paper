@@ -33,6 +33,7 @@ import pickle
 from collections import defaultdict
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Final
 
 import numpy as np
 
@@ -1262,7 +1263,7 @@ class HMMRegimeDetector:
     Pure numpy — no external dependencies.
     """
 
-    REGIME_NAMES = {0: "TRENDING", 1: "MEAN_REV", 2: "VOLATILE"}
+    REGIME_NAMES: Final[dict[int, str]] = {0: "TRENDING", 1: "MEAN_REV", 2: "VOLATILE"}
 
     def __init__(self, n_states: int = 3, n_iter: int = 20):
         self.n_states = n_states

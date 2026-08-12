@@ -27,6 +27,7 @@ import threading
 import time
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Final
 
 DB_PATH = Path("data/signal_tracking.db")
 DB_PATH.parent.mkdir(parents=True, exist_ok=True)
@@ -112,7 +113,7 @@ class SignalTracker:
     """Thread-safe signal prediction logger with drift detection."""
 
     # Backtest baselines from research (updated by auto-research)
-    BACKTEST_BASELINES = {
+    BACKTEST_BASELINES: Final[dict[str, float]] = {
         'AAPL': 0.524,
         'SPY': 0.540,
         'NVDA': 0.544,

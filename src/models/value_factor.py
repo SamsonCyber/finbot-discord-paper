@@ -19,6 +19,7 @@ import json
 import time
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Final
 
 CACHE_DIR = Path.home() / ".secrets" / "value_cache"
 CACHE_DIR.mkdir(parents=True, exist_ok=True)
@@ -45,7 +46,7 @@ class ValueTracker:
 
     # Sector median B/P ratios (approximate, updated periodically)
     # Used when we can't compute cross-sectional rank
-    SECTOR_MEDIAN_BP = {
+    SECTOR_MEDIAN_BP: Final[dict[str, float]] = {
         "Technology": 0.12,
         "Healthcare": 0.18,
         "Financials": 0.85,
