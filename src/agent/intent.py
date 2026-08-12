@@ -762,6 +762,7 @@ def classify_intent(
     idle_gap_s: float | None = None,
 ) -> Intent:
     from src.agent.safe_ticker import normalize_user_text
+    from src.agent.subject_resolve import resolve_subject
 
     # Curly apostrophe normalize BEFORE chart-retry + ticker extract
     # ("didn't" with U+2019 used to miss retry regex and become DIDN).
@@ -769,38 +770,49 @@ def classify_intent(
     low = raw.lower()
     from src.agent.safe_ticker import is_hard_stop_ticker, is_stop_ticker
 
-    # Extract first, then drop English/banter hard-stops so sticky can own
-    # contextual asks ("its not overbought?" must not poison subject as ITS).
-    tickers = [
-        t
-        for t in extract_tickers(raw, max_n=6)
-        if t and not is_hard_stop_ticker(t) and not is_stop_ticker(t)
-    ]
-    # Company names (SpaceX → SPCX) so earnings/IPO asks hit a real ticker
-    # before the model claims "private / no EDGAR" from stale memory.
-    try:
-        from src.agent.safe_ticker import extract_company_tickers
+    # Scope-first subject resolution (see subject_resolve.py). Sticky only
+    # binds for name-level discourse — never for market-universe asks.
+    subject = resolve_subject(raw, active_ticker=active_ticker)
+    tickers = list(subject.tickers)
 
-        for ct in extract_company_tickers(raw, max_n=4):
-            if not ct or is_hard_stop_ticker(ct) or is_stop_ticker(ct):
-                continue
-            if ct not in tickers:
-                tickers.append(ct)
-            if len(tickers) >= 6:
-                break
-    except Exception as e:
-        __import__("logging").getLogger("equity_research.agent").debug(
-            "company ticker extract skipped: %s", e
-        )
-    # Defer sticky injection until we know the kind (SCAN is market-wide / meta).
-    # Hard-stop English (ITS/HELLO/…) never becomes sticky even if memory is poisoned.
+    # Company names as belt if resolve extract missed multi-word aliases
+    if not tickers:
+        try:
+            from src.agent.safe_ticker import extract_company_tickers
+
+            for ct in extract_company_tickers(raw, max_n=4):
+                if not ct or is_hard_stop_ticker(ct) or is_stop_ticker(ct):
+                    continue
+                if ct not in tickers:
+                    tickers.append(ct)
+                if len(tickers) >= 6:
+                    break
+        except Exception as e:
+            __import__("logging").getLogger("equity_research.agent").debug(
+                "company ticker extract skipped: %s", e
+            )
+
+    # Sticky:
+    #  - bound by resolve_subject (name-level anaphora / short TA) → sticky
+    #  - optional fill for chart/deep/report when extract empty → sticky_optional
+    # Market/macro/banter: neither.
     sticky: str | None = None
-    if active_ticker and not tickers:
-        cand = safe_ticker(active_ticker)
-        if cand and not is_stop_ticker(cand) and not is_hard_stop_ticker(cand):
-            sticky = cand
+    sticky_optional: str | None = None
+    cand_active = safe_ticker(active_ticker or "")
+    if cand_active and (
+        is_stop_ticker(cand_active) or is_hard_stop_ticker(cand_active)
+    ):
+        cand_active = ""
+    if subject.scope not in ("market", "macro", "banter"):
+        if subject.sticky_bound and subject.primary:
+            sticky = subject.primary
+        if cand_active:
+            sticky_optional = cand_active
+            # chart/deep/report may fill empty extract; casual follow_up needs sticky_bound
+            if sticky is None:
+                sticky = cand_active
 
-    if not raw or _BANTER_RE.match(raw):
+    if subject.scope == "banter" or not raw or _BANTER_RE.match(raw):
         # Never carry greeting false-positives as tickers on banter
         return _make_intent(BANTER, [])
 
@@ -1028,19 +1040,17 @@ def classify_intent(
             tickers = [sticky]
         return _make_intent(CHART, tickers)
     # Market scan / scanner catalog before casual (do NOT attach sticky ticker)
-    if _SCAN_META_RE.search(raw):
-        # Explicit catalog ask: list presets only, do not attach sticky
-        return _make_intent(SCAN, [], path="scan_meta", max_tool_rounds=2)
-    if _SCAN_RE.search(raw) or _SCAN_BARE_RE.match(raw):
-        # Market-wide screen: never inherit sticky/garbage active (e.g. ITS).
-        # Only keep high-confidence extract (usually empty for "whats oversold rn").
-        return _make_intent(SCAN, list(tickers))
+    if subject.scope == "market" or _SCAN_META_RE.search(raw) or _SCAN_RE.search(raw) or _SCAN_BARE_RE.match(raw):
+        if _SCAN_META_RE.search(raw):
+            return _make_intent(SCAN, [], path="scan_meta", max_tool_rounds=2)
+        # Market-universe: never inherit sticky (poisoned ITS, digression residue)
+        return _make_intent(SCAN, list(tickers) if tickers else [])
     # Restore session sticky (before casual so digression can be undone)
     if _STICKY_RESTORE_RE.search(raw):
-        # Caller (loop) must resolve session_sticky into tickers when empty here
+        restore = sticky or sticky_optional
         return _make_intent(
             CASUAL,
-            tickers if tickers else ([sticky] if sticky else []),
+            tickers if tickers else ([restore] if restore else []),
             path="casual_ticker",
             max_tool_rounds=3,
             hint=(
@@ -1050,11 +1060,14 @@ def classify_intent(
             ),
         )
 
-    # Sticky applies only for subject-ticker paths (not SCAN/BANTER above).
-    # No high-confidence extract → conversation continues on sticky; agent picks tools.
-    follow_up = bool(sticky and not tickers)
+    # Name-level sticky: only when resolve_subject bound sticky (anaphora / short TA).
+    # Do NOT auto-bind sticky on empty extract alone (that was the ITS / oversold bug).
+    follow_up = bool(subject.sticky_bound and (sticky or sticky_optional))
     if follow_up:
-        tickers = [sticky]
+        bind = sticky or sticky_optional
+        if bind and not tickers:
+            tickers = [bind]
+        sticky = bind
 
     # Bare ticker, opinion ask, sticky follow-up, or banter-prefix + one ticker
     if tickers and (
