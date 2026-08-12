@@ -1022,37 +1022,47 @@ class SessionMemory:
         return "\n\n".join(parts)
 
     def get_active_ticker(self, user_id: int | str) -> str | None:
-        from src.agent.safe_ticker import is_stop_ticker, safe_ticker
+        from src.agent.safe_ticker import is_hard_stop_ticker, is_stop_ticker, safe_ticker
 
         facts = self.get_facts(user_id)
         t = safe_ticker(facts.get("active_ticker") or "")
-        if not t or is_stop_ticker(t):
+        if not t or is_stop_ticker(t) or is_hard_stop_ticker(t):
+            # Clear poisoned English residue (e.g. ITS) so it cannot re-surface
+            if t and (is_stop_ticker(t) or is_hard_stop_ticker(t)):
+                self.set_fact(user_id, "active_ticker", "")
             return None
         return t
 
     def set_active_ticker(self, user_id: int | str, ticker: str) -> None:
-        from src.agent.safe_ticker import is_stop_ticker, safe_ticker
+        from src.agent.safe_ticker import is_hard_stop_ticker, is_stop_ticker, safe_ticker
 
         t = safe_ticker(ticker or "")
-        if t and not is_stop_ticker(t):
+        if t and not is_stop_ticker(t) and not is_hard_stop_ticker(t):
             self.set_fact(user_id, "active_ticker", t)
+        elif t and (is_stop_ticker(t) or is_hard_stop_ticker(t)):
+            # Refuse poison; clear if previously set
+            self.set_fact(user_id, "active_ticker", "")
 
     def get_session_sticky(self, user_id: int | str) -> str | None:
         """Primary research ticker for the session (survives digressions)."""
-        from src.agent.safe_ticker import is_stop_ticker, safe_ticker
+        from src.agent.safe_ticker import is_hard_stop_ticker, is_stop_ticker, safe_ticker
 
         facts = self.get_facts(user_id)
         t = safe_ticker(facts.get("session_sticky") or "")
-        if not t or is_stop_ticker(t):
+        if not t or is_stop_ticker(t) or is_hard_stop_ticker(t):
+            if t and (is_stop_ticker(t) or is_hard_stop_ticker(t)):
+                self.set_fact(user_id, "session_sticky", "")
             return None
         return t
 
     def set_session_sticky(self, user_id: int | str, ticker: str) -> None:
-        from src.agent.safe_ticker import is_stop_ticker, safe_ticker
+        from src.agent.safe_ticker import is_hard_stop_ticker, is_stop_ticker, safe_ticker
 
         t = safe_ticker(ticker or "")
-        if t and not is_stop_ticker(t):
+        if t and not is_stop_ticker(t) and not is_hard_stop_ticker(t):
             self.set_fact(user_id, "session_sticky", t)
+        elif t and (is_stop_ticker(t) or is_hard_stop_ticker(t)):
+            self.set_fact(user_id, "session_sticky", "")
 
     def restore_session_sticky(self, user_id: int | str) -> str | None:
         """Copy session sticky into active_ticker; return restored symbol or None."""

@@ -658,7 +658,7 @@ def is_macro_rates_text(text: str) -> bool:
 
 
 _SCAN_RE = re.compile(
-    r"\b("
+    r"(?ix)\b("
     r"run\s+(a\s+)?scan|market\s+scan|scan\s+the\s+market|screen\s+the\s+market|"
     r"screener|screeners|scanners?|scans?\b|"
     r"list\s+scan\s+presets|scan\s+presets|scanner\s+presets|"
@@ -668,12 +668,18 @@ _SCAN_RE = re.compile(
     r"available\s+(scans?|scanners?|presets?)|"
     r"volume\s+surge|unusual\s+volume|"
     r"find\s+(me\s+)?(oversold|overbought|movers|gappers?|squeeze)|"
+    # Market-wide TA screens (not single-name "is AAPL oversold")
+    r"what'?s\s+(oversold|overbought)\b|"
+    r"whats\s+(oversold|overbought)\b|"
+    r"what\s+is\s+(oversold|overbought)\b|"
+    r"(?:any|show|list|screen|scan)\s+(?:\w+\s+){0,3}(oversold|overbought)\b|"
+    r"(oversold|overbought)\s+(rn|right\s+now|now|today|names?|stocks?|setups?|candidates?)\b|"
+    r"(names?|stocks?|tickers?)\s+(that\s+are\s+)?(oversold|overbought)\b|"
     r"what'?s\s+(moving|surging)|top\s+(gainers|losers)|"
     r"gap\s*ups?|gap\s*downs?|short\s+squeeze\s+candidates|"
     r"golden\s+cross\s+scan|death\s+cross\s+scan|"
     r"scan\s+for|preset\s+scan|custom\s+scan"
-    r")\b",
-    re.I,
+    r")\b"
 )
 # "what scanners do you have" / "list presets" → list only, do not run a market scan
 _SCAN_META_RE = re.compile(
@@ -787,10 +793,11 @@ def classify_intent(
             "company ticker extract skipped: %s", e
         )
     # Defer sticky injection until we know the kind (SCAN is market-wide / meta).
+    # Hard-stop English (ITS/HELLO/…) never becomes sticky even if memory is poisoned.
     sticky: str | None = None
     if active_ticker and not tickers:
         cand = safe_ticker(active_ticker)
-        if cand and not is_stop_ticker(cand):
+        if cand and not is_stop_ticker(cand) and not is_hard_stop_ticker(cand):
             sticky = cand
 
     if not raw or _BANTER_RE.match(raw):
@@ -1022,11 +1029,12 @@ def classify_intent(
         return _make_intent(CHART, tickers)
     # Market scan / scanner catalog before casual (do NOT attach sticky ticker)
     if _SCAN_META_RE.search(raw):
-        # Explicit catalog ask: list presets only, no sticky ASTS dossier
+        # Explicit catalog ask: list presets only, do not attach sticky
         return _make_intent(SCAN, [], path="scan_meta", max_tool_rounds=2)
     if _SCAN_RE.search(raw) or _SCAN_BARE_RE.match(raw):
-        # Market-wide screen: only keep tickers the user typed
-        return _make_intent(SCAN, tickers)
+        # Market-wide screen: never inherit sticky/garbage active (e.g. ITS).
+        # Only keep high-confidence extract (usually empty for "whats oversold rn").
+        return _make_intent(SCAN, list(tickers))
     # Restore session sticky (before casual so digression can be undone)
     if _STICKY_RESTORE_RE.search(raw):
         # Caller (loop) must resolve session_sticky into tickers when empty here

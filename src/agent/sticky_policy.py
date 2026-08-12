@@ -9,9 +9,17 @@ from __future__ import annotations
 from typing import Any
 
 from src.agent.intent import BANTER, SCAN
-from src.agent.safe_ticker import is_stop_ticker, safe_ticker
+from src.agent.safe_ticker import is_hard_stop_ticker, is_stop_ticker, safe_ticker
 
 _NO_WRITE = frozenset({BANTER, SCAN})
+
+
+def _ok_subject(symbol: str | None) -> str:
+    """Normalize and reject stop/hard-stop English (ITS never sticks)."""
+    cand = safe_ticker(symbol or "")
+    if not cand or is_stop_ticker(cand) or is_hard_stop_ticker(cand):
+        return ""
+    return cand
 
 
 def apply_sticky_for_turn(
@@ -26,21 +34,24 @@ def apply_sticky_for_turn(
     del text  # policy uses classified intent only
     kind = getattr(intent, "kind", None) or ""
     if kind in _NO_WRITE:
+        # Scan/banter: do not keep poisoned active_ticker as turn subject
         if hasattr(memory, "get_active_ticker"):
-            return memory.get_active_ticker(user_id) or active_ticker
-        return active_ticker
+            got = memory.get_active_ticker(user_id)
+            if got:
+                return got
+        return _ok_subject(active_ticker) or None
 
     tickers = list(getattr(intent, "tickers", None) or [])
     primary = ""
     if tickers:
-        cand = safe_ticker(tickers[0])
-        if cand and not is_stop_ticker(cand):
-            primary = cand
+        primary = _ok_subject(tickers[0])
 
     if not primary:
         if hasattr(memory, "get_active_ticker"):
-            return memory.get_active_ticker(user_id) or active_ticker
-        return active_ticker
+            got = memory.get_active_ticker(user_id)
+            if got:
+                return got
+        return _ok_subject(active_ticker) or None
 
     sticky = None
     if hasattr(memory, "get_session_sticky"):

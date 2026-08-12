@@ -49,6 +49,9 @@ STOP_TICKERS: frozenset[str] = frozenset(
         "OF",
         "IS",
         "IT",
+        # English possessive/pronoun residue — never sticky, never free-mint subject.
+        # Poisoned sessions stored "ITS" after "its not overbought?"; reject on set/get.
+        "ITS",
         "CEO",
         "CFO",
         "AI",
