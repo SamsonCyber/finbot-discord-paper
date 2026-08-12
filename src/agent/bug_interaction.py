@@ -148,7 +148,9 @@ async def handle_bug_component(interaction: discord.Interaction) -> bool:
                 except Exception:
                     pass
 
-        asyncio.create_task(_run())
+        from src.agent.task_refs import spawn_bg
+
+        spawn_bg(_run())
         return True
 
     return False

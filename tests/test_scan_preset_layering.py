@@ -50,8 +50,40 @@ def test_io_layer_bounded_imports():
         "asyncio", "logging", "threading", "typing", "__future__",  # stdlib
         "discord",  # interaction/adapter layer
         "src.agent.scan_preset_logic",  # the pure core
+        "src.agent.task_refs",  # I/O-adjacent background-task spawner
         "src.discord.config",  # footer/colors
         "src.gateway.delivery",  # send helpers
     }
     bad = [m for m in _imports(IO) if m not in allowed]
     assert not bad, f"scan_preset_interaction escapes allowed imports: {sorted(set(bad))}"
+
+
+def test_task_refs_spawn_bg_rejects_non_coroutine():
+    from src.agent.task_refs import spawn_bg
+
+    try:
+        spawn_bg(42)  # type: ignore[arg-type]
+    except TypeError:
+        pass
+    else:
+        raise AssertionError("spawn_bg must reject non-coroutines (R5 contract)")
+
+
+def test_task_refs_spawn_bg_runs_and_completes():
+    import asyncio
+
+    from src.agent.task_refs import spawn_bg
+
+    done: list[int] = []
+
+    async def work(v: int) -> None:
+        await asyncio.sleep(0)
+        done.append(v)
+
+    async def runner() -> None:
+        t1 = spawn_bg(work(1))
+        t2 = spawn_bg(work(2))
+        await asyncio.gather(t1, t2)
+
+    asyncio.run(runner())
+    assert sorted(done) == [1, 2]

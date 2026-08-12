@@ -255,5 +255,7 @@ async def handle_followup_component(interaction: discord.Interaction) -> bool:
         except Exception as e:
             log.debug("nested followup skip: %s", e)
 
-    asyncio.create_task(_run())
+    from src.agent.task_refs import spawn_bg
+
+    spawn_bg(_run())
     return True

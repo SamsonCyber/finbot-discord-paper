@@ -1451,9 +1451,10 @@ def _email_accuracy_report(subject: str, body_md: str):
 
         # send_report is async — run it in a new event loop if we're in a thread
         try:
-            loop = asyncio.get_running_loop()
-            # Already in an async context — schedule it
-            asyncio.ensure_future(send_report(subject, body_md))
+            from src.agent.task_refs import spawn_bg
+
+            # Already in an async context — schedule it with a strong ref
+            spawn_bg(send_report(subject, body_md))
         except RuntimeError:
             # No event loop (called from scheduler thread) — create one
             asyncio.run(send_report(subject, body_md))

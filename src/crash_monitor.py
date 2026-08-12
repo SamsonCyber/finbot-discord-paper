@@ -243,8 +243,9 @@ async def _send_crash_email(title: str, body_md: str):
 def _send_crash_email_sync(title: str, body_md: str):
     """Sync wrapper for sending crash email."""
     try:
-        loop = asyncio.get_running_loop()
-        loop.create_task(_send_crash_email(title, body_md))
+        from src.agent.task_refs import spawn_bg
+
+        spawn_bg(_send_crash_email(title, body_md))
     except RuntimeError:
         asyncio.run(_send_crash_email(title, body_md))
 
@@ -504,7 +505,9 @@ def install_crash_monitor(app, app_name: str = "App"):
                 await _send_crash_email(title, body)
 
                 # Spawn auto-fix agent in background (don't block the response)
-                asyncio.create_task(_spawn_auto_fix(exc, app_name))
+                from src.agent.task_refs import spawn_bg
+
+                spawn_bg(_spawn_auto_fix(exc, app_name))
 
                 return JSONResponse(
                     {"error": "Internal server error", "crash_id": int(time.time())},

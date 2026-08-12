@@ -34,9 +34,6 @@ log = logging.getLogger("finbot.scan_preset")
 # Set by gateway wiring so button presses can re-run the agent.
 _bridge_ref: Any = None
 
-# Strong refs to background scan tasks so GC can't reap them mid-flight.
-_bg_tasks: set[asyncio.Task] = set()
-
 
 def set_bridge(bridge: Any) -> None:
     global _bridge_ref
@@ -178,9 +175,9 @@ async def _launch_scan(
             log.warning("scan preset run failed: %s", e)
             await _safe_channel_send(channel, "Scan errored. Type the preset to retry.")
 
-    task = asyncio.create_task(_run())
-    _bg_tasks.add(task)
-    task.add_done_callback(_bg_tasks.discard)
+    from src.agent.task_refs import spawn_bg
+
+    spawn_bg(_run())
 
 
 async def _safe_channel_send(channel: Any, text: str) -> None:
