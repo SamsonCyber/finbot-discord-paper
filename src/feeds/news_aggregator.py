@@ -381,12 +381,10 @@ class NewsAggregator:
             title_match = _re.search(r'<title[^>]*>([^<]+)</title>', entry)
             link_match = _re.search(r'<link[^>]*href="([^"]+)"', entry)
             updated_match = _re.search(r'<updated>([^<]+)</updated>', entry)
-            summary_match = _re.search(r'<summary[^>]*>([^<]+)</summary>', entry)
 
             title = title_match.group(1).strip() if title_match else ""
             link = link_match.group(1).strip() if link_match else ""
             updated = updated_match.group(1).strip() if updated_match else ""
-            summary = summary_match.group(1).strip() if summary_match else ""
 
             # Extract form type from title (format: "4 - Company Name (CIK)")
             form_match = _re.match(r'^([\w\-/]+)\s*-\s*(.+?)(?:\s*\()', title)

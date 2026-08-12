@@ -24,6 +24,7 @@ import os
 import sys
 from collections import deque
 from dataclasses import dataclass
+from typing import Final
 
 import numpy as np
 
@@ -98,7 +99,7 @@ class BarEngine:
     # social_volume) are zeroed because they always return neutral defaults,
     # which compresses the score range and prevents extreme signals.
     # Weights sum to 1.0 across the 5 active metrics.
-    BAR_WEIGHTS = {
+    BAR_WEIGHTS: Final[dict[str, float]] = {
         'momentum': 0.30,           # full fidelity on bars, strongest single signal
         'mean_reversion': 0.30,     # full fidelity on bars, strong contrarian
         'relative_volume': 0.15,    # bar volume works well
@@ -115,7 +116,9 @@ class BarEngine:
         'microprice': 0.00,         # needs L2 data, disabled
     }
 
-    VOLUME_SPIKE_THRESHOLDS = [(5.0, "CRITICAL"), (3.0, "HIGH"), (2.0, "MEDIUM")]
+    VOLUME_SPIKE_THRESHOLDS: Final[list[tuple[float, str]]] = [
+        (5.0, "CRITICAL"), (3.0, "HIGH"), (2.0, "MEDIUM")
+    ]
 
     def __init__(self, symbol: str):
         self.symbol = symbol.upper()

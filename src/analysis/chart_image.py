@@ -289,7 +289,6 @@ def generate_chart(
 
     # ── Title ─────────────────────────────────────────────────────
     change_pct = ((c[-1] / c[0]) - 1) * 100
-    change_color = COLORS['up_candle'] if change_pct >= 0 else COLORS['down_candle']
     title = f'{ticker}  •  {timeframe}  •  ${c[-1]:.2f}  ({change_pct:+.1f}%)'
     ax_main.set_title(title, fontsize=11, fontweight='bold', color='#d4d4d4',
                       fontfamily='monospace', loc='left', pad=8)
@@ -335,7 +334,6 @@ def generate_chart(
     # X-axis — show every Nth label
     step = max(1, n // 10)
     if dates is not None and len(dates) == n:
-        labels = [str(dates[i])[:10] if i % step == 0 else '' for i in range(n)]
         bottom_ax = ax_rsi if ax_rsi is not None else ax_vol
         bottom_ax.set_xticks(x[::step])
         bottom_ax.set_xticklabels([str(dates[i])[:10] for i in range(0, n, step)],

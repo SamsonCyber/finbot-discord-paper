@@ -405,7 +405,6 @@ class MacroRegimeTracker:
         usd = self.node_states.get('USD')
         vix = self.node_states.get('VIX')
         gold = self.node_states.get('GOLD')
-        silver = self.node_states.get('SILVER')
         oil = self.node_states.get('OIL')
 
         if usd and gold:

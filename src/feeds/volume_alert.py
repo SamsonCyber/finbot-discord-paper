@@ -32,6 +32,7 @@ from collections import deque
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
+from typing import Final
 
 try:
     import websockets
@@ -84,7 +85,7 @@ class VolumeAlertEngine:
     BASELINE_DAYS = 5    # Days of history for baseline
 
     # Thresholds (multiplier of baseline)
-    THRESHOLDS = [
+    THRESHOLDS: Final[list[tuple[float, str]]] = [
         (5.0, "EXTREME"),
         (3.0, "HIGH"),
         (2.0, "ELEVATED"),

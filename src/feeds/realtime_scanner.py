@@ -305,7 +305,6 @@ class RealtimeScanner:
         adx = _f(row.get("ADX"))
         atr = _f(row.get("ATR"))
         bb_upper = _f(row.get("BB.upper"))
-        bb_lower = _f(row.get("BB.lower"))
         hi52 = _f(row.get("price_52_week_high"))
         lo52 = _f(row.get("price_52_week_low")) or _f(row.get("Low.All"))
         perf1m = _f(row.get("Perf.1M"))

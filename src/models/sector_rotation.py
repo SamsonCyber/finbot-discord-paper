@@ -162,7 +162,6 @@ class SectorRotationStrategy:
 
         # Step 1: Fetch 1-year daily closes for all sector ETFs in parallel
         symbols = list(SECTOR_ETFS.values())
-        sector_names = list(SECTOR_ETFS.keys())
 
         tasks = [
             asyncio.to_thread(_fetch_etf_history, sym, "1y")

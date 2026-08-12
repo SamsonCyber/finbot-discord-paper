@@ -31,6 +31,7 @@ import time
 from collections import deque
 from datetime import datetime
 from pathlib import Path
+from typing import Final
 from zoneinfo import ZoneInfo
 
 import numpy as np
@@ -309,7 +310,7 @@ class PassiveIntel:
     """Central hub that processes bar data and generates all passive intelligence."""
 
     # Alert cooldowns (seconds)
-    COOLDOWNS = {
+    COOLDOWNS: Final[dict[str, int]] = {
         "signal": 300,       # 5 min between signal alerts per symbol
         "anomaly": 120,      # 2 min between anomaly alerts per symbol
         "regime": 600,       # 10 min between regime change alerts per symbol
@@ -913,7 +914,7 @@ class PassiveIntel:
                      logged, source_node, shock)
 
     # Horizons in minutes — each checked progressively
-    CASCADE_HORIZONS = [1, 5, 15, 60]
+    CASCADE_HORIZONS: Final[list[int]] = [1, 5, 15, 60]
 
     def resolve_cascades(self):
         """Check unresolved cascade predictions and fill in multi-horizon outcomes.

@@ -687,7 +687,6 @@ async def deliver_vix_alert(vix_data: dict):
         return
 
     vix = vix_data.get('vix_current', 0)
-    regime = vix_data.get('vix_regime', 'UNKNOWN')
     percentile = vix_data.get('vix_percentile', 0.5)
     term_ratio = vix_data.get('vix_term_ratio', 1.0)
 

@@ -1,8 +1,6 @@
 """Split from toolkit for maintainability. Prefer importing via toolkit facade."""
 from __future__ import annotations
 
-import numpy as np
-
 from src.analysis.yf_common import (  # noqa: F401
     _dossier_parallel_enabled,
     _ema,
@@ -70,39 +68,8 @@ def get_technicals(ticker: str, period: str = "6mo") -> dict:
     vwap = vwap_tracker._last
     rvol = rvol_tracker._last
 
-    # Moving averages
-    sma_20 = float(np.mean(closes[-20:])) if len(closes) >= 20 else None
-    sma_50 = float(np.mean(closes[-50:])) if len(closes) >= 50 else None
-    sma_200 = float(np.mean(closes[-200:])) if len(closes) >= 200 else None
-    ema_12 = _ema(closes, 12)
-    ema_26 = _ema(closes, 26)
-
-    # MACD
-    macd_line = ema_12 - ema_26 if ema_12 and ema_26 else None
-    # RSI (inline — full TA indicators computed below via compute_indicators)
-    if len(closes) >= 15:
-        deltas = np.diff(closes[-15:])
-        gains = np.where(deltas > 0, deltas, 0)
-        losses = np.where(deltas < 0, -deltas, 0)
-        avg_gain = np.mean(gains) if len(gains) else 0
-        avg_loss = np.mean(losses) if len(losses) else 1e-9
-        rs = avg_gain / max(avg_loss, 1e-9)
-        rsi = round(100 - (100 / (1 + rs)), 2)
-    else:
-        rsi = None
-
-    # Bollinger Bands
-    if len(closes) >= 20:
-        bb_mid = sma_20
-        bb_std = float(np.std(closes[-20:]))
-        bb_upper = round(bb_mid + 2 * bb_std, 2)
-        bb_lower = round(bb_mid - 2 * bb_std, 2)
-    else:
-        bb_upper = bb_lower = bb_mid = None
-
-    current = float(closes[-1])
-
-    # Full TA indicators from our library
+    # Full TA indicators from our library (supersedes the hand-rolled
+    # moving-average / MACD / RSI / Bollinger computations below)
     from src.models.technical_indicators import compute_indicators
     ta_data = compute_indicators(
         closes=closes.tolist(),

@@ -77,8 +77,9 @@ When done, write your findings to {REPORT_DIR}/bugfix_report_{feedback_id}.json 
     except Exception as e:
         log.error("Failed to update status: %s", e)
 
-    # Spawn Claude Code as subprocess
-    result = await _run_claude_code(prompt, report_path, feedback_id)
+    # Spawn Claude Code as subprocess (completion status intentionally ignored —
+    # the report file is authoritative for success/failure)
+    await _run_claude_code(prompt, report_path, feedback_id)
 
     # Read the report
     report = _read_report(report_path, feedback_id)
@@ -88,7 +89,6 @@ When done, write your findings to {REPORT_DIR}/bugfix_report_{feedback_id}.json 
         from src.feedback import get_feedback_db
         db = get_feedback_db()
         agent_status = report.get("status", "needs-human")
-        diagnosis = report.get("diagnosis", "Agent completed but no report generated")
         db.set_agent_report(feedback_id, json.dumps(report, indent=2), agent_status)
     except Exception as e:
         log.error("Failed to update DB with agent report: %s", e)

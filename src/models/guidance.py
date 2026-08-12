@@ -226,7 +226,6 @@ def _build_factors(signals: list[dict]) -> list[dict]:
 
 def _build_explanation(conf: dict, factors: list[dict], context: str) -> str:
     """Build a 1-2 sentence plain English explanation from top factors."""
-    score = conf["score"]
     direction = conf["direction"]
     risk = conf["risk_level"]
 

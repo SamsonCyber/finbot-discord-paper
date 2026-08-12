@@ -349,7 +349,6 @@ def generate_signal_for_symbol(sym: str, df, cfg: dict) -> dict | None:
 
     # Normalize using only training data
     sigs = normalize_signals_to(raw_sigs, tr_e)
-    sig_names = list(sigs.keys())
 
     # Signal ranking (C kernel → NumPy fallback)
     try:

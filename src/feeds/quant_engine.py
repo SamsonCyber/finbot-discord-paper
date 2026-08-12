@@ -33,6 +33,7 @@ from collections import deque
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
+from typing import Final
 
 try:
     import websockets
@@ -125,7 +126,9 @@ class QuantEngine:
     WINDOW_SECONDS = 10
     BASELINE_DAYS = 5
 
-    VOLUME_THRESHOLDS = [(5.0, "CRITICAL"), (3.0, "HIGH"), (2.0, "MEDIUM")]
+    VOLUME_THRESHOLDS: Final[list[tuple[float, str]]] = [
+        (5.0, "CRITICAL"), (3.0, "HIGH"), (2.0, "MEDIUM")
+    ]
 
     def __init__(
         self,

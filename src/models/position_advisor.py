@@ -154,12 +154,10 @@ def evaluate_position(
     # Default values for missing signals
     vpin = signals.get("vpin", 0.3)
     order_flow = signals.get("order_flow", 0)
-    book_imbalance = signals.get("book_imbalance", 0.5)
     momentum = signals.get("momentum", 0)
     vwap_position = signals.get("vwap_position", 0)  # + = above VWAP
     gex_regime = signals.get("gex_regime", "positive")
     relative_volume = signals.get("relative_volume", 1.0)
-    confidence = signals.get("confidence_score", 50) / 100
     dark_pool = signals.get("dark_pool", "none")
 
     # ─── ALARM 1: Institutional Exodus (Order Flow) ───

@@ -204,10 +204,7 @@ def apply_patches(patches: list[dict[str, Any]]) -> dict[str, Any]:
         rel = str(path.relative_to(PROJECT_DIR)).replace("\\", "/")
         applied.append({"path": rel, "bytes": str(len(new))})
 
-    ok = bool(applied) and not errors
-    # If some applied and some failed, still ok=True if any applied — caller decides
-    if applied and errors:
-        ok = True
+    # Some patches may have applied even if others errored — caller decides ok-ness
     return {"ok": bool(applied), "applied": applied, "errors": errors, "backups": backups}
 
 

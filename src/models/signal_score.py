@@ -17,6 +17,7 @@ signals, so the user can see WHY the score is what it is.
 import math
 from collections import deque
 from dataclasses import dataclass
+from typing import Final
 
 
 @dataclass
@@ -49,7 +50,7 @@ class SignalScorer:
     measured out-of-sample predictive accuracy.
     """
 
-    DEFAULT_WEIGHTS = {
+    DEFAULT_WEIGHTS: Final[dict[str, float]] = {
         'book_imbalance': 0.12,    # strongest short-term predictor
         'order_flow': 0.10,        # cumulative delta, very strong
         'vpin': 0.10,              # flow toxicity, proven

@@ -80,7 +80,6 @@ async def _load_cusip_map(client: httpx.AsyncClient):
             data = resp.json()
             for entry in data.values():
                 ticker = entry.get("ticker", "").upper()
-                cik = str(entry.get("cik_str", ""))
                 if ticker:
                     # We'll match by ticker name in the 13F XML nameOfIssuer field
                     # since CUSIPs are not in this endpoint
@@ -263,7 +262,6 @@ class InstitutionalTracker:
         await asyncio.sleep(0.2)  # rate limit
 
         # Step 2: Get the filing index to find the XML holdings file
-        accession_dashed = accessions[filing_idx]
         index_url = f"https://www.sec.gov/Archives/edgar/data/{cik.lstrip('0')}/{accession}/"
 
         resp = await self._client.get(

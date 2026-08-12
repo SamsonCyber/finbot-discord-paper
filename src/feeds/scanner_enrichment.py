@@ -190,7 +190,6 @@ async def _fetch_quant_batch(tickers: list[str]) -> dict[str, dict]:
         import yfinance as yf
         for ticker in tickers[:15]:  # Limit to avoid rate limiting
             try:
-                stock = yf.Ticker(ticker)
                 info = await asyncio.to_thread(lambda t=ticker: yf.Ticker(t).info)
                 hist = await asyncio.to_thread(lambda t=ticker: yf.Ticker(t).history(period="1mo"))
 
@@ -279,7 +278,6 @@ async def _fetch_options_batch(tickers: list[str]) -> dict[str, dict]:
         import yfinance as yf
         for ticker in tickers[:10]:
             try:
-                stock = yf.Ticker(ticker)
                 exps = await asyncio.to_thread(lambda t=ticker: yf.Ticker(t).options)
                 if not exps:
                     continue

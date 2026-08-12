@@ -207,7 +207,6 @@ def detect_lead_lag(scan_rows: list) -> list:
         peers = sectors.get(sector, [])
 
         # Check if any peer in the same sector had a bigger move this week
-        row_change = abs(row.get('change', 0) or 0)
         row_perf_week = abs(row.get('perf_week', 0) or 0)
 
         leader = None
@@ -215,7 +214,6 @@ def detect_lead_lag(scan_rows: list) -> list:
             if peer.get('ticker') == row.get('ticker'):
                 continue
             peer_perf_week = abs(peer.get('perf_week', 0) or 0)
-            peer_change = abs(peer.get('change', 0) or 0)
 
             # Only flag as follower if peer moved 3x more AND > 10% weekly
             # Previous 1.5x/5% was too strict in broad market moves
@@ -249,9 +247,6 @@ def add_entry_timing(scan_rows: list) -> list:
     for row in scan_rows:
         rsi_d = row.get('rsi', 50) or 50
         rsi_h = row.get('rsi_hourly', 0) or 0
-        rsi_w = row.get('rsi_weekly', 0) or 0
-        change = row.get('change', 0) or 0
-        setup = row.get('setup', '') if 'setup' in row else ''
 
         # No hourly data available
         if not rsi_h:

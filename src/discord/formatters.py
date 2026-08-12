@@ -130,17 +130,16 @@ def translate_alert(alert) -> dict:
     """
     d = alert.details
     sym = alert.symbol
-    price = d.get("price", 0)
     chg = d.get("price_change_pct", 0)
     direction = alert.direction
     conf = alert.confidence
 
     if direction in ("LONG", "BULLISH"):
-        dir_word, dir_action = "bullish", "buying"
+        dir_word = "bullish"
     elif direction in ("SHORT", "BEARISH"):
-        dir_word, dir_action = "bearish", "selling"
+        dir_word = "bearish"
     else:
-        dir_word, dir_action = "mixed", "moving"
+        dir_word = "mixed"
 
     sev_map = {"LOW": "heads up", "MEDIUM": "notable", "HIGH": "important", "CRITICAL": "urgent"}
     sev_word = sev_map.get(alert.severity, "notable")
@@ -698,7 +697,6 @@ def format_institutional(change: dict) -> discord.Embed:
     value = change.get("value_current", 0)
     filing_date = change.get("filing_date", "")
 
-    action_emoji = {"NEW_POSITION": "\U0001f195", "INCREASED": "\U0001f4c8", "DECREASED": "\U0001f4c9", "CLOSED": "\U0001f6aa"}.get(action, "\U0001f4ca")
     color = 0x059669 if action in ("NEW_POSITION", "INCREASED") else 0xDC2626
 
     e = discord.Embed(color=color)

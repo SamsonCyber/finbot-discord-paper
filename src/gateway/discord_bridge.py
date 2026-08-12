@@ -172,6 +172,44 @@ class DiscordGatewayBridge:
         self.config = config
         self.pipeline = InboundPipeline(config)
 
+    def _resolve_turn_timeout(self, pre, message) -> tuple[float, float]:
+        """Pure: resolve (hard_wall_s, warn_s) for a turn.
+
+        Pinned config keys win; otherwise the intent-derived timeout applies.
+        Wall is clamped to [90, 600]s. warn_s is a fraction of the wall,
+        floored at 30s (0 when the warning is disabled).
+        """
+        pinned_wall = (
+            self.config.get("turn_timeout_s")
+            or self.config.get("timeout")
+            or self.config.get("turn_timeout")
+        )
+        if pinned_wall is not None:
+            turn_timeout = float(pinned_wall)
+        else:
+            from src.agent.intent import timeout_for_text
+
+            try:
+                turn_timeout = float(
+                    timeout_for_text(
+                        pre.agent_text or "",
+                        default=int(self.config.get("default_turn_timeout_s", 300)),
+                    )
+                )
+            except Exception:
+                turn_timeout = float(
+                    self.config.get("default_turn_timeout_s", 300) or 300
+                )
+        turn_timeout = max(90.0, min(600.0, turn_timeout))
+        # "turn_timeout_warn_frac": 0 must mean "warning off", not "swallow to
+        # default". The `or 0.75` form silently turns 0 into 75% (dead branch).
+        if "turn_timeout_warn_frac" in self.config:
+            warn_frac = float(self.config.get("turn_timeout_warn_frac"))
+        else:
+            warn_frac = 0.75
+        warn_s = max(30.0, turn_timeout * warn_frac) if warn_frac > 0 else 0.0
+        return turn_timeout, warn_s
+
     async def handle_discord_message(self, message: discord.Message) -> bool:
         from src.gateway.chat_log import (
             TurnTimer,
@@ -382,31 +420,7 @@ class DiscordGatewayBridge:
         # when the operator has NOT pinned an explicit ceiling. If a pin is
         # set (turn_timeout_s, timeout, or turn_timeout), honor it. This
         # preserves the legacy 3-key fallback behavior of pre-2026-07-24.
-        pinned_wall = (
-            self.config.get("turn_timeout_s")
-            or self.config.get("timeout")
-            or self.config.get("turn_timeout")
-        )
-        if pinned_wall is not None:
-            turn_timeout = float(pinned_wall)
-        else:
-            from src.agent.intent import timeout_for_text
-
-            try:
-                turn_timeout = float(
-                    timeout_for_text(
-                        pre.agent_text or "",
-                        default=int(self.config.get("default_turn_timeout_s", 300)),
-                    )
-                )
-            except Exception:
-                turn_timeout = float(
-                    self.config.get("default_turn_timeout_s", 300) or 300
-                )
-        # Hard ceiling: never under 90s, never over 600s for a single turn.
-        turn_timeout = max(90.0, min(600.0, turn_timeout))
-        warn_frac = float(self.config.get("turn_timeout_warn_frac") or 0.75)
-        warn_s = max(30.0, turn_timeout * warn_frac) if warn_frac > 0 else 0.0
+        turn_timeout, warn_s = self._resolve_turn_timeout(pre, message)
 
         async def _timeout_watch():
             """Soft warn before hard kill; logs if the wall is hit are in the outer handler."""

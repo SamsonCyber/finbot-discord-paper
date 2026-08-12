@@ -104,7 +104,6 @@ def compute_indicators(
 
     h = np.array(highs, dtype=float) if highs else c * 1.005  # synthetic
     l = np.array(lows, dtype=float) if lows else c * 0.995
-    o = np.array(opens, dtype=float) if opens else np.concatenate([[c[0]], c[:-1]])
     v = np.array(volumes, dtype=float) if volumes else np.ones(n)
 
     result = {}

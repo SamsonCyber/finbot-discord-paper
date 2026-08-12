@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 import re
 from concurrent.futures import ThreadPoolExecutor
-from typing import Any
+from typing import Any, Final
 
 from .common import _err, _now_iso, _wrap
 
@@ -126,7 +126,7 @@ class MarketToolsMixin:
         return _wrap("get_full_dossier", "raven_toolkit", get_full_analysis_data(self._tk(ticker)))
 
     # TradingView screener aliases (agent freestyle → src.scanner preset keys)
-    _SCAN_ALIASES = {
+    _SCAN_ALIASES: Final[dict[str, str]] = {
         "high_rvol": "volume_surge",
         "rvol": "volume_surge",
         "unusual_volume": "volume_surge",

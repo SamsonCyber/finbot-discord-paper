@@ -95,9 +95,7 @@ def score_impulse_five_points(
 
     if up:
         w1 = b - a
-        w2 = b - c  # retrace size
         w3 = d - c
-        w4 = d - e
         w5 = f - e
         if w1 <= 0 or w3 <= 0 or w5 <= 0:
             return {"pass": False, "reason": "non_impulse_swings", "confidence": CONFIDENCE_LABEL}

@@ -189,7 +189,6 @@ class SignalTracker:
 
         for row in rows:
             pred_ts = row['timestamp']
-            pred_price_approx = None  # We'll use direction-based hit rate
 
             # Compute time elapsed
             elapsed = now - pred_ts

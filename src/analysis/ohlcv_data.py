@@ -103,7 +103,6 @@ def get_ohlcv(ticker: str, period: str = "6mo", interval: str = "1d") -> dict:
     vol_latest = int(hist['Volume'].iloc[-1])
 
     # Simple support/resistance from recent pivots
-    closes = hist['Close'].values
     highs = hist['High'].values
     lows = hist['Low'].values
 

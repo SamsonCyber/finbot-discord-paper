@@ -616,7 +616,7 @@ if __name__ == "__main__":
 
     @crash_monitored("TestApp")
     def test_crash():
-        x = 1 / 0
+        _ = 1 / 0  # noqa: intentional ZeroDivisionError
 
     try:
         test_crash()
