@@ -44,16 +44,15 @@ WATCHLISTS_FILE = Path.home() / ".claude" / "skills" / "watchlists.yaml"
 SCREENER_SCRIPT = Path.home() / ".claude" / "skills" / "market-scanner" / "screener.py"
 BACKTESTER_SCRIPT = Path.home() / ".claude" / "skills" / "market-scanner" / "backtest_setups.py"
 
-# ── Optional remote chart-render service (TradingView capture) ────────
-# Default EMPTY so PVE/CT agent runs fully self-contained (matplotlib + yfinance).
-# Desktop TV capture is opt-in only:
-#   export RAVEN_CHART_SERVICE_URL=http://192.168.1.247:8765
-#   export RAVEN_CHART_REMOTE=1
-# Never hard-require a desktop host for agentic mode.
+# ── Remote TradingView chart host (primary product path) ──────────────
+# Real TV capture runs on the desktop chart host (192.168.1.247:8765), NOT
+# on CT200. Matplotlib is explicit backup only when the TV host fails.
+# Opt out: RAVEN_CHART_REMOTE=0
 
 import os as _os
 
-CHART_SERVICE_URL = _os.environ.get("RAVEN_CHART_SERVICE_URL", "").strip()
+_DEFAULT_TV_PRIMARY = "http://192.168.1.247:8765"
+CHART_SERVICE_URL = _os.environ.get("RAVEN_CHART_SERVICE_URL", _DEFAULT_TV_PRIMARY).strip()
 # Explicit off even if URL set
 if _os.environ.get("RAVEN_CHART_REMOTE", "auto").strip().lower() in ("0", "false", "off", "no"):
     CHART_SERVICE_URL = ""
@@ -74,7 +73,7 @@ def _chart_token_file() -> Path:
 
 
 CHART_SERVICE_TOKEN_FILE = _chart_token_file()
-# TV hard capture (set_symbol + layout + zoom + gate retries) often lands
+# TV hard capture (set_symbol + layout + gate retries) often lands
 # 30–90s. 12s forced matplotlib; 50s still killed slow but healthy runs.
 # Default 120s — only genuine errors should fail the chart path.
 CHART_SERVICE_TIMEOUT = int(_os.environ.get("RAVEN_CHART_TIMEOUT", "120"))

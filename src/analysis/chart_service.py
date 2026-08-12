@@ -12,9 +12,12 @@ from yfinance so the bot always posts *something*. The fallback is
 labelled so readers know they're looking at the degraded version.
 
 Config is read from ``src.discord.config``:
-- ``CHART_SERVICE_URL``      base URL (default http://192.168.1.248:8765)
+- ``CHART_SERVICE_URL``      base URL (default http://192.168.1.247:8765 desktop TV host)
 - ``CHART_SERVICE_TOKEN_FILE``  path to the shared secret
 - ``CHART_SERVICE_TIMEOUT``  request timeout in seconds
+
+Primary is real TradingView on the dedicated desktop host — never CT200
+matplotlib_pve (:8766). Matplotlib is labeled fallback only.
 """
 
 from __future__ import annotations
