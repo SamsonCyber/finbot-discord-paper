@@ -758,6 +758,22 @@ def _mask_session_english(text: str) -> str:
 
 _CONTRACTION_RE = re.compile(r"\b[A-Za-z]+n['\u2019]t\b", re.I)
 
+# After a lead token: only treat as ticker-first when the tail looks like a
+# ticker ask (earnings/chart/thoughts…), not free English ("its not overbought").
+_LEAD_TICKER_TAIL_RE = re.compile(
+    r"(?ix)^\s*(?:"
+    r"[.!?,…]*$"
+    r"|"
+    r"(?:short\s+interest|earnings|charts?|levels?|price|news|setup|"
+    r"analysis|stock|shares?|options?|filings?|fundamentals?|"
+    r"thoughts?|takes?|update|today|please|pls|quick(?:\s+take)?|"
+    r"deep\s*dive|dig(?:\s+in(?:to)?)?|tear\s+it\s+apart|"
+    r"vs\.?|versus|and\s+\$?[A-Za-z]{1,5}\b|"
+    r"small\s+caps?|tape|both(?:\s+charts?)?|"
+    r"moving|ripping|dumping|selling|doing|looking|doin)\b"
+    r")"
+)
+
 
 def _mask_contractions(text: str) -> str:
     """Drop didn't/can't/won't/… so lead/trail never mint DIDN/CAN/WON/ISN."""
@@ -944,18 +960,19 @@ def extract_company_tickers(text: str, max_n: int = 4) -> list[str]:
 def extract_tickers(text: str, max_n: int = 8) -> list[str]:
     """Pull high-precision ticker candidates from casual text.
 
-    Paths (deterministic):
+    Paths (deterministic, high precision — conversation owns the rest):
       1. Cashtag $TICKER
       2. Whole-message lone symbol (NVDA / nvda?)
-      3. Leading first token (NVDA short interest…)
+      3. Leading first token only when tail is ticker-first (NVDA short interest…)
+         Not free English leads ("its not overbought", "looks extended").
       4. Trailing last token (tear it apart NVDA)
       5. Phrase-bound (on/for/about/at/then/look at/chart… / TICKER thoughts)
       6. Pair forms (NVDA and AMD, AMD vs NVDA)
       7. Company-name phrases (SpaceX → SPCX, nvidia → NVDA) without $
-      8. Mid-sentence ALL-CAPS only, always via STOP_TICKERS (_push)
+      8. Mid-sentence ALL-CAPS only (not the first token), via STOP_TICKERS
 
-    Free mid-sentence lowercase minting stays off. English ALL-CAPS (FIRST,
-    NEXT, DIDN) is stop-listed and never becomes a research subject.
+    Free mid-sentence lowercase minting stays off. Ambiguous follow-ups with no
+    high-confidence subject stay empty so sticky + the agent decide.
     """
     if not text:
         return []
@@ -1021,13 +1038,19 @@ def extract_tickers(text: str, max_n: int = 8) -> list[str]:
             if _push(raw_lone, force=True):
                 return found[:max_n]
 
-    # 3) Leading first token: "NVDA short interest…" / "OPEN earnings"
-    #    Only ALL-CAPS forces word-tickers (lower "open" after "after hours" mask
-    #    must not become Opendoor).
+    # 3) Leading first token — ticker-first tails only.
+    #    OK: "NVDA short interest", "OPEN earnings", "nvda thoughts?"
+    #    NOT: "its not overbought?", "looks extended", free English sentences.
+    #    ALL-CAPS forces word-tickers; lower "open earnings" still needs tail cue.
     lead = re.match(r"^\$?([A-Za-z]{1,5})\b", stripped)
     if lead and not lone:
         raw_lead = lead.group(1)
-        if raw_lead.isalpha() and (raw_lead.isupper() or len(raw_lead) >= 2):
+        rest = stripped[lead.end() :]
+        if (
+            raw_lead.isalpha()
+            and (raw_lead.isupper() or len(raw_lead) >= 2)
+            and _LEAD_TICKER_TAIL_RE.match(rest or "")
+        ):
             if _push(raw_lead, force=raw_lead.isupper()):
                 return found[:max_n]
 
@@ -1040,8 +1063,9 @@ def extract_tickers(text: str, max_n: int = 8) -> list[str]:
             if _push(raw_trail, force=True):
                 return found[:max_n]
 
-    # 5a) Prepositional / look-at subjects.
-    #     Word-tickers need ALL-CAPS (or cashtag): "on OPEN" ok, "into open" (session) no.
+    # 5a) Subject frames (high precision). Free "on/for/about X" is force-only
+    #     so English tails ("pretty hot on rsi") do not mint. Lowercase subjects
+    #     need an explicit frame (thoughts on, look at, chart, is AAPL …) or $ / CAPS.
     for m in re.finditer(
         r"\b(?:on|for|about|into|of|at|then|vs|versus|bout|abt)\s+(\$)?([A-Za-z]{2,5})\b",
         text,
@@ -1049,7 +1073,37 @@ def extract_tickers(text: str, max_n: int = 8) -> list[str]:
     ):
         cashtag, raw = m.group(1), m.group(2)
         force = bool(cashtag) or raw.isupper()
+        if not force:
+            continue  # "hot on rsi" stays empty; sticky/agent owns follow-ups
         if _push(raw, phrase=True, force=force):
+            return found[:max_n]
+    # Short frame + symbol (whole message): on/for/about/into/of/then nvda
+    for m in re.finditer(
+        r"^(?:on|for|about|into|of|then|bout|abt)\s+(\$)?([A-Za-z]{2,5})[.!?,…]*$",
+        stripped,
+        re.I,
+    ):
+        cashtag, raw = m.group(1), m.group(2)
+        if _push(raw, phrase=True, force=bool(cashtag) or raw.isupper()):
+            return found[:max_n]
+    # Explicit subject frames (lowercase ok): thoughts on X, what/wat about X, tell me about X
+    for m in re.finditer(
+        r"\b(?:thoughts?\s+on|take\s+on|news\s+on|update\s+on|"
+        r"tell\s+me\s+about|what\s+about|wat\s+about|how\s+about)\s+(\$)?([A-Za-z]{2,5})\b",
+        text,
+        re.I,
+    ):
+        cashtag, raw = m.group(1), m.group(2)
+        if _push(raw, phrase=True, force=bool(cashtag) or raw.isupper()):
+            return found[:max_n]
+    # "… then rklb" after digression / FIRST noise (lowercase ok when terminal-ish)
+    for m in re.finditer(
+        r"\bthen\s+(\$)?([A-Za-z]{2,5})\b",
+        text,
+        re.I,
+    ):
+        cashtag, raw = m.group(1), m.group(2)
+        if _push(raw, phrase=True, force=bool(cashtag) or raw.isupper()):
             return found[:max_n]
     for m in re.finditer(
         r"\b(?:look\s+at|check|analyze|research|compare|dig(?:\s+into)?|"
@@ -1067,6 +1121,7 @@ def extract_tickers(text: str, max_n: int = 8) -> list[str]:
         re.I,
     ):
         cashtag, raw = m.group(1), m.group(2)
+        # "what is the rsi" → THE stop; "what is aapl" → AAPL
         force = bool(cashtag) or raw.isupper()
         if _push(raw, phrase=True, force=force):
             return found[:max_n]
@@ -1076,7 +1131,7 @@ def extract_tickers(text: str, max_n: int = 8) -> list[str]:
         re.I,
     ):
         cashtag, raw = m.group(1), m.group(2)
-        # "is OPEN still running" ok; "is open yet" stays empty
+        # "is OPEN still running" ok; "is open yet" stays empty; "is it …" → IT stop
         force = bool(cashtag) or raw.isupper()
         if _push(raw, phrase=True, force=force):
             return found[:max_n]
@@ -1129,9 +1184,19 @@ def extract_tickers(text: str, max_n: int = 8) -> list[str]:
         if _push(raw, phrase=True, force=force):
             return found[:max_n]
 
-    # 6) Pair forms: "OPEN vs SOFI" — word-tickers need ALL-CAPS (not "and it")
+    # 6) Pair forms: "OPEN vs SOFI" / "nvda amd both" — not "and it"
     for m in re.finditer(
         r"\b([A-Za-z]{2,12})\s+(?:and|vs|versus)\s+([A-Za-z]{2,12})\b",
+        text,
+        re.I,
+    ):
+        a, b = m.group(1), m.group(2)
+        if _push(a, phrase=True, force=a.isupper()):
+            return found[:max_n]
+        if _push(b, phrase=True, force=b.isupper()):
+            return found[:max_n]
+    for m in re.finditer(
+        r"\b([A-Za-z]{2,5})\s+([A-Za-z]{2,5})\s+both\b",
         text,
         re.I,
     ):
@@ -1149,9 +1214,24 @@ def extract_tickers(text: str, max_n: int = 8) -> list[str]:
             return found[:max_n]
 
     # 8) Mid-sentence ALL-CAPS only (2–5): "tbh SPY feels mid", "SPY QQQ both".
-    #    Always routed through _push → STOP_TICKERS (FIRST/NEXT/BEST/DIDN…).
-    #    Lowercase free mint stays off.
-    for m in re.finditer(r"\b([A-Z]{2,5})\b", text):
+    #    First token only when rest is ticker-first or another CAPS symbol follows
+    #    (blocks "ITS not overbought" while allowing "IWM small caps" / "SPY QQQ").
+    #    Always via _push → STOP_TICKERS. Lowercase free mint stays off.
+    first_tok = re.match(r"^\$?([A-Za-z]{1,5})\b", stripped)
+
+    def _first_caps_ok(rest: str) -> bool:
+        if _LEAD_TICKER_TAIL_RE.match(rest or ""):
+            return True
+        return bool(re.match(r"^\s+[A-Z]{2,5}\b", rest or ""))
+
+    for m in re.finditer(r"\b([A-Z]{2,5})\b", stripped):
+        if (
+            first_tok
+            and m.start() == first_tok.start(1)
+            and m.end() == first_tok.end(1)
+            and not _first_caps_ok(stripped[m.end() :])
+        ):
+            continue
         if _push(m.group(1)):
             return found[:max_n]
 

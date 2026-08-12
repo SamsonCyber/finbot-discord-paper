@@ -113,6 +113,7 @@ _PATH_FALLBACK: dict[str, dict[str, Any]] = {
         "optional": [
             "get_ohlcv",
             "get_news",
+            "get_technicals",
             "chart",
             "get_short_interest",
             "get_earnings",
@@ -157,8 +158,13 @@ _PATH_FALLBACK: dict[str, dict[str, Any]] = {
         "optional": ["run_scan", "run_custom_scan", "market_session"],
     },
     "chart": {
-        "steps": ["chart", "tv_levels"],
-        "optional": ["explain_ta", "get_chart_history", "get_ohlcv", "get_technicals"],
+        "steps": ["chart", "tv_levels", "get_technicals"],
+        "optional": [
+            "explain_ta",
+            "get_chart_history",
+            "get_ohlcv",
+            "chase_guard",
+        ],
     },
     "sec_claim": {
         "steps": ["get_sec_filings", "get_sec_filing_body", "audit_claim"],
@@ -378,15 +384,17 @@ _KIND_HINT: dict[str, str] = {
         "Path chart → if a [CHART READ] block says image_attached=true, write the "
         "human chart shape (header, take, Today, Levels, Watching) — do not re-call "
         "chart. If image_attached=false, use remaining tool rounds: chart / "
-        "resolve_company on the sticky ticker only. Never invent symbols from English "
-        "(didn't → DIDN is forbidden). Never image_ready dumps. No full dossier."
+        "get_technicals / resolve_company on the sticky ticker only. "
+        "Never invent symbols from English (didn't → DIDN is forbidden). "
+        "Never image_ready dumps. No full dossier."
     ),
     CASUAL: (
-        "Path casual_ticker → call dossier_quick once (pack; includes SEC list). "
-        "Short take + numbers. Cite form+filed when EDGAR rows are present. "
-        "Manual ohlcv/news/chart only if pack fails or user wants a chart. "
-        "Never claim a chart queued without a real attach. "
-        "board_list only if thesis talk starts."
+        "Path casual_ticker → subject is extracted ticker or sticky/active. "
+        "You decide tools from the conversational ask: dossier_quick for a light "
+        "pack, get_technicals for overbought/RSI/extended, chart for shape/levels, "
+        "ohlcv/news only if needed. Pronouns (it/its/this/that) mean sticky. "
+        "Never invent a ticker from English. Never claim a chart queued without "
+        "a real attach. board_list only if thesis talk starts."
     ),
     RESEARCH: (
         "Path research_mid → prefer dossier_quick or catalyst_pack, then 1-2 tools. "
@@ -753,13 +761,23 @@ def classify_intent(
     # ("didn't" with U+2019 used to miss retry regex and become DIDN).
     raw = normalize_user_text(text or "").strip()
     low = raw.lower()
-    tickers = extract_tickers(raw, max_n=6)
+    from src.agent.safe_ticker import is_hard_stop_ticker, is_stop_ticker
+
+    # Extract first, then drop English/banter hard-stops so sticky can own
+    # contextual asks ("its not overbought?" must not poison subject as ITS).
+    tickers = [
+        t
+        for t in extract_tickers(raw, max_n=6)
+        if t and not is_hard_stop_ticker(t) and not is_stop_ticker(t)
+    ]
     # Company names (SpaceX → SPCX) so earnings/IPO asks hit a real ticker
     # before the model claims "private / no EDGAR" from stale memory.
     try:
         from src.agent.safe_ticker import extract_company_tickers
 
         for ct in extract_company_tickers(raw, max_n=4):
+            if not ct or is_hard_stop_ticker(ct) or is_stop_ticker(ct):
+                continue
             if ct not in tickers:
                 tickers.append(ct)
             if len(tickers) >= 6:
@@ -771,8 +789,6 @@ def classify_intent(
     # Defer sticky injection until we know the kind (SCAN is market-wide / meta).
     sticky: str | None = None
     if active_ticker and not tickers:
-        from src.agent.safe_ticker import is_stop_ticker
-
         cand = safe_ticker(active_ticker)
         if cand and not is_stop_ticker(cand):
             sticky = cand
@@ -1026,13 +1042,16 @@ def classify_intent(
             ),
         )
 
-    # Sticky applies only for subject-ticker paths (not SCAN/BANTER above)
-    if sticky and not tickers:
+    # Sticky applies only for subject-ticker paths (not SCAN/BANTER above).
+    # No high-confidence extract → conversation continues on sticky; agent picks tools.
+    follow_up = bool(sticky and not tickers)
+    if follow_up:
         tickers = [sticky]
 
-    # Bare ticker, opinion ask, or banter-prefix + one ticker (light chat)
+    # Bare ticker, opinion ask, sticky follow-up, or banter-prefix + one ticker
     if tickers and (
-        len(raw) <= 28
+        follow_up
+        or len(raw) <= 28
         or _BARE_TICKER_RE.match(raw)
         or _CASUAL_ASK_RE.search(low)
         or (
@@ -1043,6 +1062,17 @@ def classify_intent(
             and not _CHART_RE.search(raw)
         )
     ):
+        hint = ""
+        if follow_up:
+            hint = (
+                "CONVERSATIONAL FOLLOW-UP: no new ticker in this message. "
+                f"Subject is sticky/active {sticky}. Pronouns (it/its/this/that) "
+                "refer to that name. You decide tools from the ask "
+                "(get_technicals for RSI/overbought/extended, chart for shape, "
+                "dossier_quick for a light pack). Never invent a ticker from English."
+            )
+        if hint:
+            return _make_intent(CASUAL, tickers, hint=hint)
         return _make_intent(CASUAL, tickers)
 
     if tickers:
@@ -1055,6 +1085,11 @@ def classify_intent(
         max_tool_rounds=3,
         max_tokens=1800,
         tool_result_chars=8000,
+        hint=(
+            "No ticker extracted and no sticky subject. If the ask needs a name, "
+            "ask which symbol — do not invent one from English. "
+            "Otherwise answer from macro/session tools only."
+        ),
     )
 
 

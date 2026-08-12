@@ -293,6 +293,14 @@ NODES: dict[str, ToolNode] = {
         how="Recent charts this user pulled (ticker@TF).",
         next=("chart",),
     ),
+    "describe_chart_image": ToolNode(
+        FAM_CHART,
+        when="read an existing chart image / vision pass",
+        how="MiniMax vision on a chart PNG path (or last chart for ticker).",
+        pairs=("chart", "tv_levels"),
+        requires_before=("chart",),
+        avoid="Needs a chart path or a prior chart for the ticker.",
+    ),
     "compare_tickers": ToolNode(
         FAM_CHART,
         when="A vs B / compare / relative",
@@ -635,9 +643,10 @@ NODES: dict[str, ToolNode] = {
 # Named playbooks: ordered tools the agent should prefer as a path.
 PATHS: dict[str, dict[str, Any]] = {
     "casual_ticker": {
-        "when": "TICKER? / thoughts / light ask",
+        "when": "TICKER? / thoughts / light ask / sticky conversational follow-up",
         "steps": ["dossier_quick", "get_ohlcv", "get_news"],
         "optional": [
+            "get_technicals",
             "chart",
             "get_short_interest",
             "get_earnings",
@@ -685,9 +694,14 @@ PATHS: dict[str, dict[str, Any]] = {
         ],
     },
     "chart": {
-        "when": "chart / levels / picture",
-        "steps": ["chart", "tv_levels"],
-        "optional": ["explain_ta", "get_chart_history"],
+        "when": "chart / levels / picture / overbought / RSI / extended",
+        "steps": ["chart", "tv_levels", "get_technicals"],
+        "optional": [
+            "explain_ta",
+            "get_chart_history",
+            "get_ohlcv",
+            "chase_guard",
+        ],
     },
     "sec_claim": {
         "when": "does the filing support X",
